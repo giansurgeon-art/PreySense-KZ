@@ -80,6 +80,13 @@ namespace PreySense.Frontend.Views
             }
         }
 
+        /// <summary>Closes with a result chosen in code (e.g. a countdown that expired).</summary>
+        public void CloseWithResult(bool? result)
+        {
+            _result = result;
+            Close();
+        }
+
         private void ConfirmButton_Click(object sender, RoutedEventArgs e)
         {
             _result = true;

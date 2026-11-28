@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Window Style="{DynamicResource AppWindowRenderingStyle}" x:Class="PreySense.Frontend.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="clr-namespace:PreySense.Frontend.ViewModels" xmlns:controls="clr-namespace:PreySense.Frontend.Controls" xmlns:local="clr-namespace:PreySense.Frontend" Title="PreySense" Icon="appicon.ico" Width="500" SizeToContent="Height" WindowStartupLocation="CenterScreen" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource AppFontFamily}" ResizeMode="NoResize" ShowInTaskbar="False">
+<Window Style="{DynamicResource AppWindowRenderingStyle}" x:Class="PreySense.Frontend.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="clr-namespace:PreySense.Frontend.ViewModels" xmlns:controls="clr-namespace:PreySense.Frontend.Controls" xmlns:local="clr-namespace:PreySense.Frontend" Title="PreySense" Icon="appicon.ico" Width="500" SizeToContent="Height" WindowStartupLocation="CenterScreen" Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{StaticResource AppFontFamily}" ResizeMode="NoResize" ShowInTaskbar="False" KeyboardNavigation.DirectionalNavigation="None">
   <Border Style="{DynamicResource AppWindowShellStyle}">
     <Grid>
       <Grid.RowDefinitions>
@@ -240,6 +240,22 @@
                          Style="{StaticResource OriginalStatusTextStyle}" HorizontalAlignment="Right"
                          VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
             </Grid>
+            <!-- Monitor selector: only with an external display active. Picking a monitor never retimes it;
+                 only a refresh-rate pick does. -->
+            <ComboBox x:Name="DisplaySelectorComboBox"
+                      AutomationProperties.AutomationId="CmbRefreshRateDisplay"
+                      Height="38" Margin="3,2,3,4"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      VerticalContentAlignment="Center"
+                      Padding="12,4"
+                      BorderThickness="0"
+                      FontSize="{DynamicResource FontSizeTile}"
+                      IsTextSearchEnabled="False"
+                      DisplayMemberPath="Name"
+                      ItemsSource="{Binding AvailableDisplays}"
+                      SelectedItem="{Binding SelectedDisplayChoice, Mode=TwoWay}"
+                      Visibility="{Binding IsDisplaySelectorVisible, Converter={StaticResource BoolToVis}}"/>
             <Grid Margin="0,2,0,2">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*" />
@@ -260,15 +276,26 @@
                 <TextBlock Text="Auto" FontSize="{DynamicResource FontSizeTile}" />
               </Button>
 
-              <ComboBox Grid.Column="1" Height="38" Margin="0,0,3,0"
+              <!-- Applies only a deliberate pick from the open list (see MainWindow.xaml.cs):
+                   arrow keys / type-ahead on the closed box never switch display modes. -->
+              <ComboBox x:Name="RefreshRateComboBox"
+                        AutomationProperties.AutomationId="CmbRefreshRate"
+                        Grid.Column="1" Height="38" Margin="0,0,3,0"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         Padding="12,4"
                         BorderThickness="0"
                         FontSize="{DynamicResource FontSizeTile}"
+                        IsTextSearchEnabled="False"
+                        IsEnabled="{Binding IsRefreshRateControlAvailable}"
+                        ToolTip="{Binding RefreshRateUnavailableText}"
+                        ToolTipService.ShowOnDisabled="True"
                         ItemsSource="{Binding AvailableRefreshRates}"
-                        SelectedItem="{Binding SelectedRefreshRateOption, Mode=TwoWay}"/>
+                        SelectedItem="{Binding SelectedRefreshRateOption, Mode=TwoWay}"
+                        PreviewKeyDown="RefreshRateComboBox_PreviewKeyDown"
+                        DropDownOpened="RefreshRateComboBox_DropDownOpened"
+                        DropDownClosed="RefreshRateComboBox_DropDownClosed"/>
             </Grid>
           </StackPanel>
         </Border>

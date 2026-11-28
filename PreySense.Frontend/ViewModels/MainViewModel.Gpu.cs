@@ -274,8 +274,7 @@ namespace PreySense.Frontend.ViewModels
                     if (persistPreference)
                         SaveGpuModePreference(muxVal);
                     DiagnosticMessage = $"GPU mode set to {GetGpuModeName(muxVal)}.";
-                    var display = await Task.Run(() => (_hw.GetSupportedRefreshRates(), _hw.GetDisplayRefreshRate()));
-                    ApplyRefreshRateOptions(display.Item1, display.Item2);
+                    ApplyRefreshRateSnapshot(await Task.Run(ReadRefreshRateSnapshot));
                 }
                 finally { System.Windows.Media.RenderOptions.ProcessRenderMode = prevRenderMode; }
             }

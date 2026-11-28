@@ -21,6 +21,44 @@ namespace PreySense.Frontend
         private System.Windows.Interop.HwndSource? _hwndSource;
         private bool _sessionResourcesDisposed;
 
+        // Refresh-rate dropdown: a closed ComboBox normally changes its selection on arrow keys,
+        // which here would switch display modes. Only a pick from the open list is applied.
+        private bool _refreshRatePickCanceled;
+
+        private static bool IsSelectionNavigationKey(System.Windows.Input.Key key) => key is
+            System.Windows.Input.Key.Up or System.Windows.Input.Key.Down or
+            System.Windows.Input.Key.Left or System.Windows.Input.Key.Right or
+            System.Windows.Input.Key.Home or System.Windows.Input.Key.End or
+            System.Windows.Input.Key.PageUp or System.Windows.Input.Key.PageDown;
+
+        private void RefreshRateComboBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            var combo = (System.Windows.Controls.ComboBox)sender;
+            if (combo.IsDropDownOpen)
+            {
+                if (e.Key == System.Windows.Input.Key.Escape) _refreshRatePickCanceled = true;
+                return;
+            }
+            // Alt+Down / F4 still open the list; plain navigation keys never change a closed box.
+            bool altHeld = (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Alt) != 0;
+            if (IsSelectionNavigationKey(e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key) && !altHeld)
+                e.Handled = true;
+        }
+
+        private void RefreshRateComboBox_DropDownOpened(object? sender, EventArgs e) => _refreshRatePickCanceled = false;
+
+        private void RefreshRateComboBox_DropDownClosed(object? sender, EventArgs e)
+        {
+            if (DataContext is not MainViewModel vm || sender is not System.Windows.Controls.ComboBox combo) return;
+            if (_refreshRatePickCanceled)
+            {
+                _refreshRatePickCanceled = false;
+                vm.RestoreRefreshRateSelection();
+                return;
+            }
+            _ = vm.CommitPickedRefreshRateAsync(combo.SelectedItem as string);
+        }
+
         public MainWindow()
         {
             InitializeComponent();
@@ -62,6 +100,8 @@ namespace PreySense.Frontend
             }
 
             var vm = new MainViewModel(hw);
+            vm.ConfirmRefreshRateChange = (newHz, previousHz) =>
+                DisplayChangeConfirmation.AskAsync(this, newHz, previousHz, MainViewModel.RefreshRateConfirmSeconds);
             DataContext = vm;
             ApplyResponsivePercentageSize();
 

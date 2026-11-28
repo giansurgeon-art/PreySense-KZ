@@ -88,10 +88,18 @@ namespace PreySense.Core.Services
         int GetUsbChargingLevel();
         void SetUsbChargingLevel(int percent);
 
-        // Display & Vision
+        // Display & Vision. The parameterless members target the built-in panel.
         int GetDisplayRefreshRate();
         bool SetDisplayRefreshRate(int hz);
         System.Collections.Generic.List<int> GetSupportedRefreshRates();
+
+        // A display id from GetActiveDisplays(); null is the built-in panel.
+        System.Collections.Generic.IReadOnlyList<PreySense.Helpers.DisplayManager.DisplayTargetInfo> GetActiveDisplays() =>
+            System.Array.Empty<PreySense.Helpers.DisplayManager.DisplayTargetInfo>();
+        int GetDisplayRefreshRate(string? displayId) => displayId is null ? GetDisplayRefreshRate() : 0;
+        bool SetDisplayRefreshRate(int hz, string? displayId) => displayId is null && SetDisplayRefreshRate(hz);
+        System.Collections.Generic.List<int> GetSupportedRefreshRates(string? displayId) =>
+            displayId is null ? GetSupportedRefreshRates() : new();
 
     }
 }
