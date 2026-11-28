@@ -6,15 +6,11 @@ using System.Windows.Media;
 namespace PreySense.Frontend.Controls;
 
 /// <summary>
-/// Theme-coloured icon. Set one of: <see cref="Glyph"/> (Fluent icon font, see <see cref="Glyphs"/>),
-/// <see cref="Data"/> (outline geometry on a 24 px grid, stroked like Fluent icons), or
-/// <see cref="Source"/> (legacy image used as a mask). All render in <see cref="Control.Foreground"/>.
+/// Theme-coloured icon. Set <see cref="Glyph"/> (Material Symbols, see <see cref="Glyphs"/>) or
+/// <see cref="Source"/> (legacy image used as a mask). Both render in <see cref="Control.Foreground"/>.
 /// </summary>
 public sealed class ThemedIcon : Control
 {
-    private const double DesignSize = 24.0;
-    private const double DesignStroke = 1.5;
-
     static ThemedIcon()
     {
         ForegroundProperty.OverrideMetadata(typeof(ThemedIcon),
@@ -27,10 +23,6 @@ public sealed class ThemedIcon : Control
 
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
         nameof(Glyph), typeof(string), typeof(ThemedIcon),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-
-    public static readonly DependencyProperty DataProperty = DependencyProperty.Register(
-        nameof(Data), typeof(Geometry), typeof(ThemedIcon),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     private static readonly Typeface GlyphTypeface = new(Glyphs.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
@@ -66,13 +58,6 @@ public sealed class ThemedIcon : Control
         set => SetValue(GlyphProperty, value);
     }
 
-    /// <summary>Outline geometry designed on a 24 × 24 grid.</summary>
-    public Geometry? Data
-    {
-        get => (Geometry?)GetValue(DataProperty);
-        set => SetValue(DataProperty, value);
-    }
-
     protected override void OnRender(DrawingContext drawingContext)
     {
         base.OnRender(drawingContext);
@@ -82,23 +67,8 @@ public sealed class ThemedIcon : Control
         if (!string.IsNullOrEmpty(Glyph))
         {
             var text = new FormattedText(Glyph, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                GlyphTypeface, size, Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                GlyphTypeface, size * Glyphs.OpticalScale, Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             drawingContext.DrawText(text, new Point((ActualWidth - text.Width) / 2, (ActualHeight - text.Height) / 2));
-            return;
-        }
-
-        if (Data != null)
-        {
-            double scale = size / DesignSize;
-            var pen = new Pen(Foreground, DesignStroke)
-            {
-                StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round
-            };
-            drawingContext.PushTransform(new TranslateTransform((ActualWidth - size) / 2, (ActualHeight - size) / 2));
-            drawingContext.PushTransform(new ScaleTransform(scale, scale));
-            drawingContext.DrawGeometry(null, pen, Data);
-            drawingContext.Pop();
-            drawingContext.Pop();
             return;
         }
 

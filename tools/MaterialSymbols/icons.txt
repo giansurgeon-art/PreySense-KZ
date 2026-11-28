@@ -1,0 +1,25 @@
+# Material Symbols names embedded in PreySenseSymbols.ttf (see make_symbols.py).
+# Keep in sync with PreySense.Frontend/Controls/Glyphs.cs.
+settings
+speed                   # performance mode header
+close
+eco
+bedtime                 # quiet
+balance                 # balanced
+bolt                    # performance
+local_fire_department   # turbo
+developer_board         # GPU
+memory                  # CPU
+laptop
+monitor
+keyboard
+auto_mode               # GPU auto
+swap_horiz              # Optimus
+sports_esports          # games
+palette                 # lighting
+monitoring              # overlay
+tune                    # controls
+light_mode              # brightness
+auto_awesome            # effects
+power_settings_new      # quit
+mode_fan                # fans

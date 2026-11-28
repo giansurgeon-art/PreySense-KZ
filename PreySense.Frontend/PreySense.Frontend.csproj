@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Resource Include="appicon.ico" />
+    <Resource Include="Fonts\PreySenseSymbols.ttf" />
   </ItemGroup>
 
   <PropertyGroup>
