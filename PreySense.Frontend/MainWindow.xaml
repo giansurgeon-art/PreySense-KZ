@@ -226,7 +226,7 @@
                 <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Laptop}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock Text="Display" Style="{StaticResource OriginalSectionTitleStyle}" />
               </StackPanel>
-              <TextBlock Grid.Column="1" Text="{Binding ActiveGpuDisplayMode, Mode=OneWay}"
+              <TextBlock Grid.Column="1" Text="{Binding ActiveGpuDisplayMode, Mode=OneWay}" ToolTip="GPU currently driving this screen"
                          Style="{StaticResource OriginalStatusTextStyle}" HorizontalAlignment="Right"
                          VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
             </Grid>

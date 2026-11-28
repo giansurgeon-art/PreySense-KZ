@@ -241,6 +241,24 @@ namespace PreySense.Helpers
 
         public static bool IsBuiltInPanelActive => GetBuiltInPanelDeviceName() != null;
 
+        /// <summary>
+        /// Graphics adapter currently driving a display (null id = built-in panel, or the primary display
+        /// while the panel is off). With NVIDIA Advanced Optimus this changes live, e.g. Intel → NVIDIA.
+        /// </summary>
+        public static string? GetDisplayGpuName(string? displayId)
+        {
+            string? gdi = ResolveDeviceName(displayId);
+            if (gdi is null)
+                return displayId is null ? GetPrimaryDisplayGpuName() : null;
+            for (uint index = 0; ; index++)
+            {
+                var device = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+                if (!EnumDisplayDevices(null, index, ref device, 0)) return null;
+                if (string.Equals(device.DeviceName, gdi, StringComparison.OrdinalIgnoreCase))
+                    return string.IsNullOrWhiteSpace(device.DeviceString) ? null : device.DeviceString.Trim();
+            }
+        }
+
         public static System.Collections.Generic.List<int> GetSupportedRefreshRates() => GetSupportedRefreshRates(null);
 
         /// <summary>Rates the display offers at its current resolution (only those can be switched to).</summary>

@@ -115,6 +115,7 @@ namespace PreySense.Frontend.ViewModels
                 }
                 _selectedDisplayId = selectedId;
                 IsBuiltInDisplaySelected = selectedId is null;
+                if (_hw is ProductionHardwareService production) production.DisplayGpuTarget = selectedId;
                 // Built-in off and no monitor picked yet: nothing selected, control disabled with a hint.
                 SelectedDisplayChoice = AvailableDisplays.FirstOrDefault(c => c.Id == selectedId);
                 IsDisplaySelectorVisible = displays.Any(d => !d.IsBuiltIn);
@@ -143,6 +144,7 @@ namespace PreySense.Frontend.ViewModels
             if (_isUpdatingDisplayChoices || value == null) return;
             _selectedDisplayId = value.Id;
             IsBuiltInDisplaySelected = value.Id is null;
+            if (_hw is ProductionHardwareService production) production.DisplayGpuTarget = value.Id;
             _ = RefreshSelectedDisplayRatesAsync();
         }
 

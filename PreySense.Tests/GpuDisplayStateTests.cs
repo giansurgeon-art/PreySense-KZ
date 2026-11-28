@@ -49,6 +49,22 @@ public class GpuDisplayStateTests
     }
 
     [TestMethod]
+    [DataRow(false, DdsActiveMux.Optimus, 0)]
+    [DataRow(false, DdsActiveMux.dGPU, 2)]
+    [DataRow(true, DdsActiveMux.Optimus, 1)]
+    public void RefusedLastSwitchStillShowsTheCurrentMode(bool automatic, DdsActiveMux mux, int expected)
+    {
+        // Captured on a PHN16-73: IsAutomatic=false, ActiveMux=Optimus, KmdResponse=1 (last switch refused).
+        // The current route is still known, so a tile must stay highlighted.
+        var vm = (MainViewModel)RuntimeHelpers.GetUninitializedObject(typeof(MainViewModel));
+        var apply = typeof(MainViewModel).GetMethod("ApplyDdsStatus", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        apply.Invoke(vm, [new DdsStatus(true, automatic, mux, 1, 0)]);
+        Assert.AreEqual(expected, vm.ActiveGpuMuxMode);
+        // Switch confirmation stays strict.
+        Assert.IsFalse(new DdsStatus(true, automatic, mux, 1, 0).Matches(DdsDisplayMode.Optimus));
+    }
+
+    [TestMethod]
     public void UnconfirmedOrFailedDriverStatesNeverMatchARequestedMode()
     {
         var status = new DdsStatus(true, false, DdsActiveMux.dGPU, 0, 0);

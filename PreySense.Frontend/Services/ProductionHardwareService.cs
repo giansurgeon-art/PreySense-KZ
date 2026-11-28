@@ -67,7 +67,9 @@ namespace PreySense.Frontend.Services
         float? ITelemetrySources.ReadCpuVoltage() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadCoreVoltageVid();
         float? ITelemetrySources.ReadCpuPower() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadPackagePowerWatts();
         int? ITelemetrySources.ReadRamSpeed() => _memorySpeed.Value;
-        string? ITelemetrySources.ReadDisplayGpuName() => DisplayManager.GetPrimaryDisplayGpuName();
+        /// <summary>Display whose driving GPU the main window reports (null = built-in panel). Set by the monitor selector.</summary>
+        public string? DisplayGpuTarget { get; set; }
+        string? ITelemetrySources.ReadDisplayGpuName() => DisplayManager.GetDisplayGpuName(DisplayGpuTarget);
         NvidiaGpuControl.Metrics ITelemetrySources.ReadGpu(TelemetryMetrics metrics)
         {
             // Read Windows' cached power data before touching NVAPI/NVML or even

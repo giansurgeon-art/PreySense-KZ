@@ -148,11 +148,14 @@ namespace PreySense.Frontend.ViewModels
         private void ApplyDdsStatus(DdsStatus? status)
         {
             if (IsBiosDiscreteGpuActive) return;
+            // The current mode is IsAutomatic + ActiveMux. KmdResponse is the kernel driver's answer to the
+            // *last switch request* (non-zero after a refused/blocked switch); it does not invalidate the
+            // current state, so it only matters when confirming a switch (DdsStatus.Matches).
             ActiveGpuMuxMode = status switch
             {
-                { IsSupported: true, KmdResponse: 0, IsAutomatic: true } => 1,
-                { IsSupported: true, KmdResponse: 0, ActiveMux: DdsActiveMux.dGPU } => 2,
-                { IsSupported: true, KmdResponse: 0, ActiveMux: DdsActiveMux.Optimus } => 0,
+                { IsSupported: true, IsAutomatic: true } => 1,
+                { IsSupported: true, ActiveMux: DdsActiveMux.dGPU } => 2,
+                { IsSupported: true, ActiveMux: DdsActiveMux.Optimus } => 0,
                 _ => -1
             };
             GpuMuxModeName = GetGpuModeName(ActiveGpuMuxMode);
