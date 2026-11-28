@@ -262,7 +262,8 @@ namespace PreySense.Frontend.ViewModels
                 return;
             }
 
-            if (onBattery && hz != 60)
+            // hz is 0 while the built-in panel is off: leave external monitors alone.
+            if (onBattery && hz > 0 && hz != 60)
                 _hw.SetDisplayRefreshRate(60);
         }
 

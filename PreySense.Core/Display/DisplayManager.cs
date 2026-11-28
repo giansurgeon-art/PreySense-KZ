@@ -69,10 +69,103 @@ namespace PreySense.Helpers
             }
         }
 
+        // Windows display path API (CCD): lets refresh-rate control target the laptop panel only,
+        // never an external monitor that happens to be primary.
+        private const uint QdcOnlyActivePaths = 0x2;
+        private const uint DisplayConfigDeviceInfoGetSourceName = 1;
+        private const int ErrorSuccess = 0;
+        private const int ErrorInsufficientBuffer = 122;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Luid { public uint LowPart; public int HighPart; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DisplayConfigPathSourceInfo { public Luid AdapterId; public uint Id; public uint ModeInfoIdx; public uint StatusFlags; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DisplayConfigPathTargetInfo
+        {
+            public Luid AdapterId; public uint Id; public uint ModeInfoIdx; public uint OutputTechnology;
+            public uint Rotation; public uint Scaling; public uint RefreshNumerator; public uint RefreshDenominator;
+            public uint ScanLineOrdering; public int TargetAvailable; public uint StatusFlags;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DisplayConfigPathInfo { public DisplayConfigPathSourceInfo SourceInfo; public DisplayConfigPathTargetInfo TargetInfo; public uint Flags; }
+
+        [StructLayout(LayoutKind.Explicit, Size = 64)]
+        private struct DisplayConfigModeInfo { [FieldOffset(0)] public uint InfoType; }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct DisplayConfigSourceDeviceName
+        {
+            public uint Type; public uint Size; public Luid AdapterId; public uint Id;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string ViewGdiDeviceName;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern int GetDisplayConfigBufferSizes(uint flags, out uint pathCount, out uint modeCount);
+
+        [DllImport("user32.dll")]
+        private static extern int QueryDisplayConfig(uint flags, ref uint pathCount, [Out] DisplayConfigPathInfo[] paths,
+            ref uint modeCount, [Out] DisplayConfigModeInfo[] modes, IntPtr currentTopologyId);
+
+        [DllImport("user32.dll")]
+        private static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigSourceDeviceName request);
+
+        /// <summary>Internal, LVDS, embedded DisplayPort and embedded UDI are built-in panels.</summary>
+        internal static bool IsBuiltInOutputTechnology(uint technology) =>
+            technology is 0x80000000u or 6u or 11u or 13u;
+
+        /// <summary>
+        /// GDI name (e.g. \\.\DISPLAY1) of the active built-in panel, or null when the panel is off
+        /// (lid closed, external-only projection). The name changes with Advanced Optimus, so look it up per call.
+        /// </summary>
+        public static string? GetBuiltInPanelDeviceName()
+        {
+            try
+            {
+                DisplayConfigPathInfo[] paths;
+                DisplayConfigModeInfo[] modes;
+                uint pathCount, modeCount;
+                int status;
+                do
+                {
+                    status = GetDisplayConfigBufferSizes(QdcOnlyActivePaths, out pathCount, out modeCount);
+                    if (status != ErrorSuccess) return null;
+                    paths = new DisplayConfigPathInfo[pathCount];
+                    modes = new DisplayConfigModeInfo[modeCount];
+                    status = QueryDisplayConfig(QdcOnlyActivePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero);
+                } while (status == ErrorInsufficientBuffer);
+                if (status != ErrorSuccess) return null;
+
+                for (int i = 0; i < pathCount; i++)
+                {
+                    if (!IsBuiltInOutputTechnology(paths[i].TargetInfo.OutputTechnology)) continue;
+                    var source = new DisplayConfigSourceDeviceName
+                    {
+                        Type = DisplayConfigDeviceInfoGetSourceName,
+                        Size = (uint)Marshal.SizeOf<DisplayConfigSourceDeviceName>(),
+                        AdapterId = paths[i].SourceInfo.AdapterId,
+                        Id = paths[i].SourceInfo.Id
+                    };
+                    if (DisplayConfigGetDeviceInfo(ref source) == ErrorSuccess && !string.IsNullOrEmpty(source.ViewGdiDeviceName))
+                        return source.ViewGdiDeviceName;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"DisplayManager: built-in panel lookup failed: {ex.Message}");
+            }
+            return null;
+        }
+
+        public static bool IsBuiltInPanelActive => GetBuiltInPanelDeviceName() != null;
+
         public static System.Collections.Generic.List<int> GetSupportedRefreshRates()
         {
             var rates = new System.Collections.Generic.List<int>();
-            string? devName = GetPrimaryDeviceName();
+            string? devName = GetBuiltInPanelDeviceName();
             if (devName is null) return rates;
             DEVMODE dm = new();
             dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
@@ -91,7 +184,7 @@ namespace PreySense.Helpers
 
         public static int GetCurrentRefreshRate()
         {
-            string? devName = GetPrimaryDeviceName();
+            string? devName = GetBuiltInPanelDeviceName();
             if (devName is null) return 0;
             DEVMODE dm = new();
             dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
@@ -106,8 +199,12 @@ namespace PreySense.Helpers
         {
             try
             {
-                string? devName = GetPrimaryDeviceName();
-                if (devName is null) return false;
+                string? devName = GetBuiltInPanelDeviceName();
+                if (devName is null)
+                {
+                    AppLogger.Log("DisplayManager: built-in panel is off; refresh rate was not changed.");
+                    return false;
+                }
                 DEVMODE currentDm = new();
                 currentDm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
                 if (!EnumDisplaySettings(devName, -1, ref currentDm))

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PreySense.Frontend.Services;
 using PreySense.Gpu;
 
 namespace PreySense.Frontend.ViewModels
@@ -18,6 +19,13 @@ namespace PreySense.Frontend.ViewModels
         [ObservableProperty] private bool _is120HzSupported = false;
         [ObservableProperty] private bool _is240HzSupported;
         [ObservableProperty] private bool _isAutoRefreshRateVisible = true;
+        /// <summary>False while the laptop's built-in panel is off (lid closed / external-only).</summary>
+        [ObservableProperty] private bool _isRefreshRateControlAvailable = true;
+        [ObservableProperty] private string? _refreshRateUnavailableText;
+
+        internal const int RefreshRateConfirmSeconds = 15;
+        /// <summary>Asks whether to keep a manual change: (newHz, previousHz) → keep. Replaceable in tests.</summary>
+        internal Func<int, int, Task<bool>>? ConfirmRefreshRateChange { get; set; }
 
         public ObservableCollection<string> AvailableRefreshRates { get; } = new();
         [ObservableProperty] private string? _selectedRefreshRateOption;
@@ -198,11 +206,16 @@ namespace PreySense.Frontend.ViewModels
                         AvailableRefreshRates.Add(rate);
                 }
 
+                IsRefreshRateControlAvailable = orderedRates.Count > 0 && CurrentRefreshRate > 0;
+                RefreshRateUnavailableText = IsRefreshRateControlAvailable
+                    ? null
+                    : LocalizationService.Translate("The laptop screen is off. Refresh rate applies to the built-in screen only.");
+
                 Is60HzSupported = supportedRates.Contains(60);
                 Is120HzSupported = supportedRates.Contains(120);
                 Is240HzSupported = supportedRates.Contains(240);
 
-                SelectedRefreshRateOption = CurrentRefreshRate > 0 ? $"{CurrentRefreshRate} Hz" : "—";
+                SelectedRefreshRateOption = CurrentRefreshRate > 0 ? $"{CurrentRefreshRate} Hz" : null;
 
                 NotifyRefreshRateChanged();
             }
@@ -212,14 +225,50 @@ namespace PreySense.Frontend.ViewModels
             }
         }
 
-        partial void OnSelectedRefreshRateOptionChanged(string? value)
+        // Selection changes never touch the display: keyboard navigation or a stray arrow key on the
+        // closed dropdown must not switch modes. The view commits only a deliberate pick from the open list.
+
+        /// <summary>A rate picked from the open dropdown. Applies it, then asks to keep it or reverts.</summary>
+        public async Task CommitPickedRefreshRateAsync(string? option)
         {
-            if (_isUpdatingRefreshRateSelection || string.IsNullOrWhiteSpace(value)) return;
-            string numStr = value.Replace("Hz", "").Trim();
-            if (int.TryParse(numStr, out int hz) && hz > 0)
+            if (!TryParseRefreshRate(option, out int hz) || !IsRefreshRateControlAvailable)
             {
-                _ = SetRefreshRateAsync(hz);
+                RestoreRefreshRateSelection();
+                return;
             }
+            int previous = CurrentRefreshRate;
+            if (hz == previous)
+            {
+                RestoreRefreshRateSelection();
+                return;
+            }
+
+            await SetRefreshRateAsync(hz);
+            if (_disposed || CurrentRefreshRate != hz || previous <= 0) return;
+
+            bool keep;
+            try { keep = ConfirmRefreshRateChange == null || await ConfirmRefreshRateChange(hz, previous); }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Refresh rate confirmation failed: {ex.Message}");
+                keep = false;
+            }
+            if (keep || _disposed) return;
+
+            await SetRefreshRateAsync(previous);
+            if (!_disposed && CurrentRefreshRate == previous)
+                DiagnosticMessage = LocalizationService.Format("Display: reverted to {0} Hz", previous);
+        }
+
+        /// <summary>The dropdown closed without a pick (Escape / click away): show the live rate again.</summary>
+        public void RestoreRefreshRateSelection() => UpdateLiveRefreshRate(CurrentRefreshRate);
+
+        internal static bool TryParseRefreshRate(string? option, out int hz)
+        {
+            hz = 0;
+            return !string.IsNullOrWhiteSpace(option)
+                && int.TryParse(option.Replace("Hz", "", StringComparison.OrdinalIgnoreCase).Trim(), out hz)
+                && hz > 0;
         }
 
 
@@ -281,6 +330,8 @@ namespace PreySense.Frontend.ViewModels
             if (!IsAutoRefreshRateEnabled)
                 return;
 
+            if (!IsRefreshRateControlAvailable)
+                return; // Built-in panel is off; never retime an external monitor.
             int targetHz = onExternalPower ? HighestRefreshRate() : 60;
             _ = SetRefreshRateAsync(targetHz);
         }
