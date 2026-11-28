@@ -148,7 +148,7 @@
               </StackPanel>
             </Grid>
             <UniformGrid Columns="{Binding GpuModeTileColumns}" Rows="1" Margin="0,2,0,2">
-              <Button Height="62" Margin="3" CommandParameter="1" Command="{Binding SetGpuMuxModeCommand}">
+              <Button Height="68" Margin="3" Padding="8,3" CommandParameter="1" Command="{Binding SetGpuMuxModeCommand}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -160,11 +160,12 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Automatic}" Width="20" Height="20" Margin="0,0,0,2" />
-                  <Grid Height="32"><TextBlock Text="Auto" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Automatic}" Width="18" Height="18" Margin="0,0,0,4" />
+                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
+                  <TextBlock Text="Auto" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
                 </StackPanel>
               </Button>
-              <Button Height="62" Margin="3" CommandParameter="0" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
+              <Button Height="68" Margin="3" Padding="8,3" CommandParameter="0" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -176,11 +177,12 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.SwitchGpu}" Foreground="{DynamicResource IconForegroundBrush}" Width="20" Height="20" Margin="0,0,0,2" />
-                  <Grid Height="32"><TextBlock Text="Optimus" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.SwitchGpu}" Width="18" Height="18" Margin="0,0,0,4" />
+                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
+                  <TextBlock Text="Optimus" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
                 </StackPanel>
               </Button>
-              <Button Height="62" Margin="3" CommandParameter="2" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
+              <Button Height="68" Margin="3" Padding="8,3" CommandParameter="2" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -192,11 +194,12 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gamepad}" Width="20" Height="20" Margin="0,0,0,2" />
-                  <Grid Height="32"><TextBlock Text="Advanced Optimus" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gamepad}" Width="18" Height="18" Margin="0,0,0,4" />
+                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
+                  <TextBlock Text="Advanced Optimus" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
                 </StackPanel>
               </Button>
-              <Button Height="62" Margin="3" Command="{Binding SetBiosDiscreteGpuCommand}">
+              <Button Height="68" Margin="3" Padding="8,3" Command="{Binding SetBiosDiscreteGpuCommand}">
                 <Button.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -208,8 +211,9 @@
                   </Style>
                 </Button.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gpu}" Width="20" Height="20" Margin="0,0,0,2" />
-                  <Grid Height="32"><TextBlock Text="dGPU Only" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gpu}" Width="18" Height="18" Margin="0,0,0,4" />
+                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
+                  <TextBlock Text="dGPU Only" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
                 </StackPanel>
               </Button>
             </UniformGrid>
@@ -302,19 +306,19 @@
         <UniformGrid Grid.Row="0" Columns="3" HorizontalAlignment="Stretch">
           <Button AutomationProperties.AutomationId="BtnNavLighting" Style="{StaticResource WindowFooterButtonStyle}" Click="KeyboardButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Lighting}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Lighting}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
               <TextBlock Text="Lighting" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button AutomationProperties.AutomationId="BtnNavMetrics" Style="{StaticResource WindowFooterButtonStyle}" Click="MetricsButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Overlay}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Overlay}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
               <TextBlock Text="Overlay" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button AutomationProperties.AutomationId="BtnNavFans" Style="{StaticResource WindowFooterButtonStyle}" Click="FansButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Fan}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Fan}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
               <TextBlock Text="Fans" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -330,19 +334,19 @@
                   Visibility="{Binding IsGameModeEnabled, Converter={StaticResource BoolToVis}}"
                   Style="{StaticResource WindowFooterButtonStyle}" Click="GamesButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gamepad}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gamepad}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
               <TextBlock Text="Games" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button AutomationProperties.AutomationId="BtnNavMode" Grid.Column="0" Grid.ColumnSpan="{Binding FooterTuningColumnSpan}" Style="{StaticResource WindowFooterButtonStyle}" Click="ModeSettingsButton_Click" ToolTip="CPU and GPU power tuning">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Cpu}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Cpu}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
               <TextBlock Text="Tuning" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button AutomationProperties.AutomationId="BtnNavQuit" Grid.Column="2" Style="{StaticResource WindowFooterButtonStyle}" Click="QuitButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Power}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Power}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
               <TextBlock Text="Quit" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
