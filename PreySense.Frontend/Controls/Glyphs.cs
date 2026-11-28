@@ -38,9 +38,11 @@ public static class Glyphs
     public const string Keyboard = "";      // keyboard
     public const string Fan = "";           // mode_fan
 
-    // GPU modes
+    // GPU modes: Auto (switching), iGPU (integrated drives the screen), dGPU (NVIDIA drives it), MUX (firmware switch)
     public const string Automatic = "";     // auto_mode
-    public const string SwitchGpu = "";     // swap_horiz
+    public const string IntegratedGpu = Cpu;      // memory: integrated graphics live in the CPU
+    public const string DiscreteGpu = Gpu;        // developer_board: graphics card
+    public const string Mux = "";           // swap_horiz: hardware display switch
     public const string Gamepad = "";       // sports_esports
 
     // Tools

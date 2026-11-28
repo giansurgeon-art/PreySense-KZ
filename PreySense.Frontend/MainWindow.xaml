@@ -148,7 +148,7 @@
               </StackPanel>
             </Grid>
             <UniformGrid Columns="{Binding GpuModeTileColumns}" Rows="1" Margin="0,2,0,2">
-              <Button Height="68" Margin="3" Padding="8,3" CommandParameter="1" Command="{Binding SetGpuMuxModeCommand}">
+              <Button Height="62" Margin="3" CommandParameter="1" Command="{Binding SetGpuMuxModeCommand}" ToolTip="Automatic switching: the NVIDIA GPU takes over the screen when a game starts (NVIDIA Advanced Optimus). No restart.">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -160,12 +160,11 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Automatic}" Width="18" Height="18" Margin="0,0,0,4" />
-                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
-                  <TextBlock Text="Auto" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Automatic}" Width="18" Height="18" Margin="0,0,0,5" />
+                  <TextBlock Text="Auto" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
-              <Button Height="68" Margin="3" Padding="8,3" CommandParameter="0" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
+              <Button Height="62" Margin="3" CommandParameter="0" Command="{Binding SetGpuMuxModeCommand}" ToolTip="Integrated graphics drive the screen; the NVIDIA GPU renders apps on demand. Best battery life. No restart." Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -177,12 +176,11 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.SwitchGpu}" Width="18" Height="18" Margin="0,0,0,4" />
-                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
-                  <TextBlock Text="Optimus" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.IntegratedGpu}" Width="18" Height="18" Margin="0,0,0,5" />
+                  <TextBlock Text="iGPU" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
-              <Button Height="68" Margin="3" Padding="8,3" CommandParameter="2" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
+              <Button Height="62" Margin="3" CommandParameter="2" Command="{Binding SetGpuMuxModeCommand}" ToolTip="The NVIDIA GPU drives the screen directly for the lowest latency. Uses more power. No restart." Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -194,12 +192,11 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gamepad}" Width="18" Height="18" Margin="0,0,0,4" />
-                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
-                  <TextBlock Text="Advanced Optimus" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.DiscreteGpu}" Width="18" Height="18" Margin="0,0,0,5" />
+                  <TextBlock Text="dGPU" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
-              <Button Height="68" Margin="3" Padding="8,3" Command="{Binding SetBiosDiscreteGpuCommand}">
+              <Button Height="62" Margin="3" Command="{Binding SetBiosDiscreteGpuCommand}" ToolTip="Firmware switch (MUX): NVIDIA only, integrated graphics disabled. Requires a restart.">
                 <Button.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -211,9 +208,8 @@
                   </Style>
                 </Button.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gpu}" Width="18" Height="18" Margin="0,0,0,4" />
-                  <!-- Two-line slot, top-aligned: icons and first text lines line up across tiles even when one label wraps. -->
-                  <TextBlock Text="dGPU Only" Height="30" Width="96" FontSize="{DynamicResource FontSizeTile}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Mux}" Width="18" Height="18" Margin="0,0,0,5" />
+                  <TextBlock Text="MUX" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
             </UniformGrid>
