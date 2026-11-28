@@ -344,6 +344,10 @@ namespace PreySense.Frontend.Services
         public int GetDisplayRefreshRate() => DisplayManager.GetCurrentRefreshRate();
         public bool SetDisplayRefreshRate(int hz) => DisplayManager.SetRefreshRate(hz);
         public System.Collections.Generic.List<int> GetSupportedRefreshRates() => DisplayManager.GetSupportedRefreshRates();
+        public System.Collections.Generic.IReadOnlyList<DisplayManager.DisplayTargetInfo> GetActiveDisplays() => DisplayManager.GetActiveDisplays();
+        public int GetDisplayRefreshRate(string? displayId) => DisplayManager.GetCurrentRefreshRate(displayId);
+        public bool SetDisplayRefreshRate(int hz, string? displayId) => DisplayManager.SetRefreshRate(hz, displayId);
+        public System.Collections.Generic.List<int> GetSupportedRefreshRates(string? displayId) => DisplayManager.GetSupportedRefreshRates(displayId);
 
 
 

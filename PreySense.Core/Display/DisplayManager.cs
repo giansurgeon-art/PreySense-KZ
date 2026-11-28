@@ -113,6 +113,98 @@ namespace PreySense.Helpers
         [DllImport("user32.dll")]
         private static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigSourceDeviceName request);
 
+        private const uint DisplayConfigDeviceInfoGetTargetName = 2;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct DisplayConfigTargetDeviceName
+        {
+            public uint Type; public uint Size; public Luid AdapterId; public uint Id;
+            public uint Flags; public uint OutputTechnology; public ushort EdidManufactureId; public ushort EdidProductCodeId;
+            public uint ConnectorInstance;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string MonitorFriendlyDeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string MonitorDevicePath;
+        }
+
+        [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")]
+        private static extern int DisplayConfigGetTargetName(ref DisplayConfigTargetDeviceName request);
+
+        /// <summary>
+        /// An active display. <see cref="Id"/> is the monitor device path, stable across Advanced Optimus
+        /// switches; <see cref="GdiName"/> (\\.\DISPLAYn) is not and is only valid for this snapshot.
+        /// </summary>
+        public sealed record DisplayTargetInfo(string Id, string GdiName, string Name, bool IsBuiltIn);
+
+        /// <summary>Active displays from the Windows display path API, built-in panel first.</summary>
+        public static System.Collections.Generic.List<DisplayTargetInfo> GetActiveDisplays()
+        {
+            var displays = new System.Collections.Generic.List<DisplayTargetInfo>();
+            try
+            {
+                if (!TryQueryActivePaths(out var paths)) return displays;
+                foreach (var path in paths)
+                {
+                    var source = new DisplayConfigSourceDeviceName
+                    {
+                        Type = DisplayConfigDeviceInfoGetSourceName,
+                        Size = (uint)Marshal.SizeOf<DisplayConfigSourceDeviceName>(),
+                        AdapterId = path.SourceInfo.AdapterId,
+                        Id = path.SourceInfo.Id
+                    };
+                    if (DisplayConfigGetDeviceInfo(ref source) != ErrorSuccess || string.IsNullOrEmpty(source.ViewGdiDeviceName))
+                        continue;
+                    var target = new DisplayConfigTargetDeviceName
+                    {
+                        Type = DisplayConfigDeviceInfoGetTargetName,
+                        Size = (uint)Marshal.SizeOf<DisplayConfigTargetDeviceName>(),
+                        AdapterId = path.TargetInfo.AdapterId,
+                        Id = path.TargetInfo.Id
+                    };
+                    bool named = DisplayConfigGetTargetName(ref target) == ErrorSuccess;
+                    bool builtIn = IsBuiltInOutputTechnology(path.TargetInfo.OutputTechnology);
+                    string id = named && !string.IsNullOrEmpty(target.MonitorDevicePath) ? target.MonitorDevicePath : source.ViewGdiDeviceName;
+                    // Clone/duplicate mode: several targets share one source; one entry per source.
+                    if (displays.Exists(d => d.GdiName.Equals(source.ViewGdiDeviceName, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    displays.Add(new DisplayTargetInfo(id, source.ViewGdiDeviceName,
+                        named ? target.MonitorFriendlyDeviceName?.Trim() ?? string.Empty : string.Empty, builtIn));
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"DisplayManager: display enumeration failed: {ex.Message}");
+            }
+            displays.Sort((a, b) => b.IsBuiltIn.CompareTo(a.IsBuiltIn));
+            return displays;
+        }
+
+        private static bool TryQueryActivePaths(out DisplayConfigPathInfo[] paths)
+        {
+            paths = Array.Empty<DisplayConfigPathInfo>();
+            DisplayConfigModeInfo[] modes;
+            uint pathCount, modeCount;
+            int status;
+            do
+            {
+                status = GetDisplayConfigBufferSizes(QdcOnlyActivePaths, out pathCount, out modeCount);
+                if (status != ErrorSuccess) return false;
+                paths = new DisplayConfigPathInfo[pathCount];
+                modes = new DisplayConfigModeInfo[modeCount];
+                status = QueryDisplayConfig(QdcOnlyActivePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero);
+            } while (status == ErrorInsufficientBuffer);
+            if (status != ErrorSuccess) return false;
+            Array.Resize(ref paths, (int)pathCount);
+            return true;
+        }
+
+        /// <summary>GDI name for a display id; null id means the built-in panel.</summary>
+        private static string? ResolveDeviceName(string? displayId)
+        {
+            if (displayId is null) return GetBuiltInPanelDeviceName();
+            foreach (var display in GetActiveDisplays())
+                if (display.Id.Equals(displayId, StringComparison.OrdinalIgnoreCase)) return display.GdiName;
+            return null;
+        }
+
         /// <summary>Internal, LVDS, embedded DisplayPort and embedded UDI are built-in panels.</summary>
         internal static bool IsBuiltInOutputTechnology(uint technology) =>
             technology is 0x80000000u or 6u or 11u or 13u;
@@ -125,21 +217,8 @@ namespace PreySense.Helpers
         {
             try
             {
-                DisplayConfigPathInfo[] paths;
-                DisplayConfigModeInfo[] modes;
-                uint pathCount, modeCount;
-                int status;
-                do
-                {
-                    status = GetDisplayConfigBufferSizes(QdcOnlyActivePaths, out pathCount, out modeCount);
-                    if (status != ErrorSuccess) return null;
-                    paths = new DisplayConfigPathInfo[pathCount];
-                    modes = new DisplayConfigModeInfo[modeCount];
-                    status = QueryDisplayConfig(QdcOnlyActivePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero);
-                } while (status == ErrorInsufficientBuffer);
-                if (status != ErrorSuccess) return null;
-
-                for (int i = 0; i < pathCount; i++)
+                if (!TryQueryActivePaths(out var paths)) return null;
+                for (int i = 0; i < paths.Length; i++)
                 {
                     if (!IsBuiltInOutputTechnology(paths[i].TargetInfo.OutputTechnology)) continue;
                     var source = new DisplayConfigSourceDeviceName
@@ -162,17 +241,25 @@ namespace PreySense.Helpers
 
         public static bool IsBuiltInPanelActive => GetBuiltInPanelDeviceName() != null;
 
-        public static System.Collections.Generic.List<int> GetSupportedRefreshRates()
+        public static System.Collections.Generic.List<int> GetSupportedRefreshRates() => GetSupportedRefreshRates(null);
+
+        /// <summary>Rates the display offers at its current resolution (only those can be switched to).</summary>
+        public static System.Collections.Generic.List<int> GetSupportedRefreshRates(string? displayId)
         {
             var rates = new System.Collections.Generic.List<int>();
-            string? devName = GetBuiltInPanelDeviceName();
+            string? devName = ResolveDeviceName(displayId);
             if (devName is null) return rates;
+            DEVMODE current = new();
+            current.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+            bool haveCurrent = EnumDisplaySettings(devName, -1, ref current);
             DEVMODE dm = new();
             dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
             int modeNum = 0;
             while (EnumDisplaySettings(devName, modeNum, ref dm))
             {
-                if (dm.dmDisplayFrequency > 0 && !rates.Contains(dm.dmDisplayFrequency))
+                bool sameResolution = !haveCurrent
+                    || (dm.dmPelsWidth == current.dmPelsWidth && dm.dmPelsHeight == current.dmPelsHeight);
+                if (sameResolution && dm.dmDisplayFrequency > 1 && !rates.Contains(dm.dmDisplayFrequency))
                 {
                     rates.Add(dm.dmDisplayFrequency);
                 }
@@ -182,9 +269,11 @@ namespace PreySense.Helpers
             return rates;
         }
 
-        public static int GetCurrentRefreshRate()
+        public static int GetCurrentRefreshRate() => GetCurrentRefreshRate(null);
+
+        public static int GetCurrentRefreshRate(string? displayId)
         {
-            string? devName = GetBuiltInPanelDeviceName();
+            string? devName = ResolveDeviceName(displayId);
             if (devName is null) return 0;
             DEVMODE dm = new();
             dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
@@ -195,14 +284,17 @@ namespace PreySense.Helpers
             return 0;
         }
 
-        public static bool SetRefreshRate(int hz)
+        public static bool SetRefreshRate(int hz) => SetRefreshRate(hz, null);
+
+        /// <summary>Retimes one display; null id is the built-in panel. Other displays are never touched.</summary>
+        public static bool SetRefreshRate(int hz, string? displayId)
         {
             try
             {
-                string? devName = GetBuiltInPanelDeviceName();
+                string? devName = ResolveDeviceName(displayId);
                 if (devName is null)
                 {
-                    AppLogger.Log("DisplayManager: built-in panel is off; refresh rate was not changed.");
+                    AppLogger.Log("DisplayManager: selected display is not active; refresh rate was not changed.");
                     return false;
                 }
                 DEVMODE currentDm = new();

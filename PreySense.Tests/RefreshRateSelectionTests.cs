@@ -109,13 +109,12 @@ public class RefreshRateSelectionTests
     [TestMethod]
     public async Task NothingIsAppliedWhileTheBuiltInPanelIsOff()
     {
-        var hardware = new DisplayHardware();
+        var hardware = new DisplayHardware { PanelOff = true };
         var vm = Create(hardware, panelActive: false);
 
         await vm.CommitPickedRefreshRateAsync("120 Hz");
         typeof(MainViewModel).GetField("_isAutoRefreshRateEnabled", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, true);
-        vm.ApplyAutoRefreshForPower(onExternalPower: false);
-        await Task.Delay(50);
+        await vm.ApplyAutoRefreshForPowerAsync(onExternalPower: false);
 
         Assert.IsEmpty(hardware.Requests);
     }
@@ -160,12 +159,93 @@ public class RefreshRateSelectionTests
         Assert.Contains("DropDownClosed=\"RefreshRateComboBox_DropDownClosed\"", xaml);
     }
 
+    private const string LgId = @"\\?\DISPLAY#GSM5D24#5&11fde816&0&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+
+    private static void SetField(MainViewModel vm, string field, object? value) =>
+        typeof(MainViewModel).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, value);
+
+    [TestMethod]
+    public async Task PicksGoToTheSelectedMonitorAndRevertThere()
+    {
+        var hardware = new DisplayHardware();
+        var vm = Create(hardware);
+        SetField(vm, "_selectedDisplayId", LgId);
+        SetField(vm, "_currentRefreshRate", 144);
+        vm.ConfirmRefreshRateChange = (_, _) => Task.FromResult(false);
+
+        await vm.CommitPickedRefreshRateAsync("120 Hz");
+
+        CollectionAssert.AreEqual(new[] { "120@lg", "144@lg" }, hardware.ExternalRequests);
+        Assert.IsEmpty(hardware.Requests, "The built-in panel is never touched.");
+        Assert.AreEqual(144, hardware.ExternalRate);
+    }
+
+    [TestMethod]
+    public async Task AutoRefreshRateNeverRetimesTheSelectedExternalMonitor()
+    {
+        var hardware = new DisplayHardware { Rate = 60 };
+        var vm = Create(hardware);
+        SetField(vm, "_selectedDisplayId", LgId);
+        SetField(vm, "_isAutoRefreshRateEnabled", true);
+
+        await vm.ApplyAutoRefreshForPowerAsync(onExternalPower: true);
+
+        CollectionAssert.AreEqual(new[] { 240 }, hardware.Requests);
+        Assert.IsEmpty(hardware.ExternalRequests);
+    }
+
+    [TestMethod]
+    public void UnpluggedSelectedMonitorFallsBackToTheBuiltInPanel()
+    {
+        var vm = Create(new DisplayHardware());
+        SetField(vm, "_selectedDisplayId", @"\\?\DISPLAY#GONE#1");
+        var snapshot = vm.ReadRefreshRateSnapshot();
+        Assert.IsNull(snapshot.DisplayId);
+        Assert.AreEqual(240, snapshot.CurrentRate);
+    }
+
+    [TestMethod]
+    public void DisplayChoicesNameTheBuiltInPanelAndDisambiguateTwins()
+    {
+        var choices = MainViewModel.BuildDisplayChoices(new[]
+        {
+            new DisplayManager.DisplayTargetInfo("int", @"\\.\DISPLAY1", "", true),
+            new DisplayManager.DisplayTargetInfo("a", @"\\.\DISPLAY5", "LG ULTRAGEAR", false),
+            new DisplayManager.DisplayTargetInfo("b", @"\\.\DISPLAY6", "LG ULTRAGEAR", false),
+            new DisplayManager.DisplayTargetInfo("c", @"\\.\DISPLAY7", "", false),
+        });
+        Assert.IsNull(choices[0].Id, "Built-in panel is addressed by null.");
+        Assert.AreEqual("LG ULTRAGEAR", choices[1].Name);
+        Assert.AreEqual("LG ULTRAGEAR 2", choices[2].Name);
+        Assert.AreEqual("b", choices[2].Id);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(choices[3].Name));
+        Assert.AreEqual("LG ULTRAGEAR", choices[1].ToString(), "The dropdown shows the name, not the record.");
+    }
+
     private sealed class DisplayHardware : MockHardwareService, IHardwareService
     {
-        public bool Accept = true;
-        public int Rate = 240;
+        public bool Accept = true, PanelOff;
+        public int Rate = 240, ExternalRate = 144;
         public List<int> Requests = new();
-        public new int GetDisplayRefreshRate() => Rate;
+        public List<string> ExternalRequests = new();
+        public new List<int> GetSupportedRefreshRates() => PanelOff ? new() : new() { 60, 120, 240 };
+        public IReadOnlyList<DisplayManager.DisplayTargetInfo> GetActiveDisplays() =>
+        [
+            new("int", @"\\.\DISPLAY1", "", true),
+            new(LgId, @"\\.\DISPLAY5", "LG ULTRAGEAR", false)
+        ];
+        public int GetDisplayRefreshRate(string? displayId) =>
+            displayId == LgId ? ExternalRate : displayId is null ? GetDisplayRefreshRate() : 0;
+        public bool SetDisplayRefreshRate(int hz, string? displayId)
+        {
+            if (displayId is null) return SetDisplayRefreshRate(hz);
+            ExternalRequests.Add($"{hz}@lg");
+            if (Accept) ExternalRate = hz;
+            return Accept;
+        }
+        public List<int> GetSupportedRefreshRates(string? displayId) =>
+            displayId == LgId ? new() { 60, 120, 144 } : displayId is null ? GetSupportedRefreshRates() : new();
+        public new int GetDisplayRefreshRate() => PanelOff ? 0 : Rate;
         public new bool SetDisplayRefreshRate(int hz)
         {
             Requests.Add(hz);

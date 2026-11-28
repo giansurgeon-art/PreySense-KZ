@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -7,9 +8,17 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PreySense.Frontend.Services;
 using PreySense.Gpu;
+using PreySense.Helpers;
 
 namespace PreySense.Frontend.ViewModels
 {
+    /// <summary>A display offered by the monitor selector. A null id is the built-in panel.</summary>
+    public sealed record DisplayChoice(string? Id, string Name)
+    {
+        // The app's ComboBox template renders items as text; never show the record dump.
+        public override string ToString() => Name;
+    }
+
     public partial class MainViewModel
     {
         // Display & Vision
@@ -19,9 +28,17 @@ namespace PreySense.Frontend.ViewModels
         [ObservableProperty] private bool _is120HzSupported = false;
         [ObservableProperty] private bool _is240HzSupported;
         [ObservableProperty] private bool _isAutoRefreshRateVisible = true;
-        /// <summary>False while the laptop's built-in panel is off (lid closed / external-only).</summary>
+        /// <summary>False while the selected display is off (e.g. the built-in panel with the lid closed).</summary>
         [ObservableProperty] private bool _isRefreshRateControlAvailable = true;
         [ObservableProperty] private string? _refreshRateUnavailableText;
+
+        // Monitor selector: shown only when an external display is active. Not persisted: every start
+        // targets the built-in panel, so PreySense never retimes an external monitor on its own.
+        public ObservableCollection<DisplayChoice> AvailableDisplays { get; } = new();
+        [ObservableProperty] private DisplayChoice? _selectedDisplayChoice;
+        [ObservableProperty] private bool _isDisplaySelectorVisible;
+        private volatile string? _selectedDisplayId;
+        private bool _isUpdatingDisplayChoices;
 
         internal const int RefreshRateConfirmSeconds = 15;
         /// <summary>Asks whether to keep a manual change: (newHz, previousHz) → keep. Replaceable in tests.</summary>
@@ -46,18 +63,91 @@ namespace PreySense.Frontend.ViewModels
             OnPropertyChanged(nameof(Is60HzActive));
         }
 
-        private void InitializeRefreshRates()
+        /// <summary>Active displays plus the selected display's rates, read off the UI thread.</summary>
+        internal sealed record RefreshRateSnapshot(
+            IReadOnlyList<DisplayManager.DisplayTargetInfo> Displays, string? DisplayId, List<int>? Rates, int CurrentRate);
+
+        internal RefreshRateSnapshot ReadRefreshRateSnapshot()
         {
-            System.Collections.Generic.List<int>? supportedRates = null;
-            int hwRate = 0;
+            IReadOnlyList<DisplayManager.DisplayTargetInfo> displays = Array.Empty<DisplayManager.DisplayTargetInfo>();
+            try { displays = _hw.GetActiveDisplays(); }
+            catch (Exception ex) { AppLogger.Error($"Display enumeration failed: {ex.Message}"); }
+
+            // A selected monitor that was unplugged falls back to the built-in panel.
+            string? id = _selectedDisplayId;
+            if (id != null && !displays.Any(d => !d.IsBuiltIn && d.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
+                id = null;
+
+            List<int>? rates = null;
+            int current = 0;
             try
             {
-                supportedRates = _hw.GetSupportedRefreshRates();
-                hwRate = _hw.GetDisplayRefreshRate();
+                rates = _hw.GetSupportedRefreshRates(id);
+                current = _hw.GetDisplayRefreshRate(id);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Display refresh rate read failed: {ex.Message}");
+            }
+            return new RefreshRateSnapshot(displays, id, rates, current);
+        }
 
-            ApplyRefreshRateOptions(supportedRates, hwRate);
+        internal void ApplyRefreshRateSnapshot(RefreshRateSnapshot snapshot)
+        {
+            ApplyDisplayChoices(snapshot.Displays, snapshot.DisplayId);
+            ApplyRefreshRateOptions(snapshot.Rates, snapshot.CurrentRate);
+        }
+
+        private void InitializeRefreshRates() => ApplyRefreshRateSnapshot(ReadRefreshRateSnapshot());
+
+        private void ApplyDisplayChoices(IReadOnlyList<DisplayManager.DisplayTargetInfo> displays, string? selectedId)
+        {
+            var choices = BuildDisplayChoices(displays);
+            _isUpdatingDisplayChoices = true;
+            try
+            {
+                if (!AvailableDisplays.SequenceEqual(choices))
+                {
+                    AvailableDisplays.Clear();
+                    foreach (var choice in choices) AvailableDisplays.Add(choice);
+                }
+                _selectedDisplayId = selectedId;
+                // Built-in off and no monitor picked yet: nothing selected, control disabled with a hint.
+                SelectedDisplayChoice = AvailableDisplays.FirstOrDefault(c => c.Id == selectedId);
+                IsDisplaySelectorVisible = displays.Any(d => !d.IsBuiltIn);
+            }
+            finally { _isUpdatingDisplayChoices = false; }
+        }
+
+        internal static List<DisplayChoice> BuildDisplayChoices(IReadOnlyList<DisplayManager.DisplayTargetInfo> displays)
+        {
+            var choices = new List<DisplayChoice>();
+            var used = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var display in displays)
+            {
+                string name = display.IsBuiltIn
+                    ? LocalizationService.Translate("Built-in display")
+                    : string.IsNullOrWhiteSpace(display.Name) ? LocalizationService.Translate("External display") : display.Name;
+                used[name] = used.TryGetValue(name, out int count) ? count + 1 : 1;
+                if (used[name] > 1) name = $"{name} {used[name]}";
+                choices.Add(new DisplayChoice(display.IsBuiltIn ? null : display.Id, name));
+            }
+            return choices;
+        }
+
+        partial void OnSelectedDisplayChoiceChanged(DisplayChoice? value)
+        {
+            if (_isUpdatingDisplayChoices || value == null) return;
+            _selectedDisplayId = value.Id;
+            _ = RefreshSelectedDisplayRatesAsync();
+        }
+
+        private async Task RefreshSelectedDisplayRatesAsync()
+        {
+            var snapshot = await Task.Run(ReadRefreshRateSnapshot);
+            if (_disposed) return;
+            if (_dispatcher == null || _dispatcher.CheckAccess()) ApplyRefreshRateSnapshot(snapshot);
+            else await _dispatcher.InvokeAsync(() => { if (!_disposed) ApplyRefreshRateSnapshot(snapshot); });
         }
 
         private void OnDisplaySettingsChanged(object? sender, EventArgs e)
@@ -114,19 +204,7 @@ namespace PreySense.Frontend.ViewModels
                     catch (Exception ex) { AppLogger.Error($"GPU display status read failed: {ex.Message}"); }
                 }
 
-                System.Collections.Generic.List<int>? supportedRates = null;
-                int currentRate = 0;
-                try
-                {
-                    supportedRates = _hw.GetSupportedRefreshRates();
-                    currentRate = _hw.GetDisplayRefreshRate();
-                }
-                catch (Exception ex)
-                {
-                    AppLogger.Error($"Display refresh rate read failed: {ex.Message}");
-                }
-
-                return (biosDiscrete, dds, supportedRates, currentRate);
+                return (biosDiscrete, dds, display: ReadRefreshRateSnapshot());
             });
 
             if (_disposed || Volatile.Read(ref _gpuSwitchInProgress) != 0 ||
@@ -144,7 +222,7 @@ namespace PreySense.Frontend.ViewModels
         }
 
         private void ApplyDisplayAndDdsState(
-            (bool biosDiscrete, DdsStatus? dds, System.Collections.Generic.List<int>? supportedRates, int currentRate) result,
+            (bool biosDiscrete, DdsStatus? dds, RefreshRateSnapshot display) result,
             int revision)
         {
             if (_disposed || Volatile.Read(ref _gpuSwitchInProgress) != 0 ||
@@ -161,14 +239,7 @@ namespace PreySense.Frontend.ViewModels
             }
             NotifyGpuSelectionsChanged();
 
-            if (result.supportedRates != null && result.supportedRates.Count > 0)
-            {
-                ApplyRefreshRateOptions(result.supportedRates, result.currentRate);
-            }
-            else
-            {
-                ApplyRefreshRateOptions(result.supportedRates, result.currentRate);
-            }
+            ApplyRefreshRateSnapshot(result.display);
         }
 
         private void UpdateLiveRefreshRate(int hz)
@@ -185,12 +256,12 @@ namespace PreySense.Frontend.ViewModels
             finally { _isUpdatingRefreshRateSelection = false; }
         }
 
-        private void ApplyRefreshRateOptions(System.Collections.Generic.List<int>? supportedRates, int hwRate)
+        private void ApplyRefreshRateOptions(List<int>? supportedRates, int hwRate)
         {
             try
             {
                 if (supportedRates == null || supportedRates.Count == 0)
-                    supportedRates = new System.Collections.Generic.List<int>();
+                    supportedRates = new List<int>();
 
                 _isUpdatingRefreshRateSelection = true;
                 CurrentRefreshRate = Math.Max(0, hwRate);
@@ -209,7 +280,9 @@ namespace PreySense.Frontend.ViewModels
                 IsRefreshRateControlAvailable = orderedRates.Count > 0 && CurrentRefreshRate > 0;
                 RefreshRateUnavailableText = IsRefreshRateControlAvailable
                     ? null
-                    : LocalizationService.Translate("The laptop screen is off. Refresh rate applies to the built-in screen only.");
+                    : LocalizationService.Translate(IsDisplaySelectorVisible
+                        ? "The laptop screen is off. Choose a monitor to change its refresh rate."
+                        : "The laptop screen is off. Refresh rate applies to the built-in screen only.");
 
                 Is60HzSupported = supportedRates.Contains(60);
                 Is120HzSupported = supportedRates.Contains(120);
@@ -243,8 +316,10 @@ namespace PreySense.Frontend.ViewModels
                 return;
             }
 
-            await SetRefreshRateAsync(hz);
-            if (_disposed || CurrentRefreshRate != hz || previous <= 0) return;
+            // Pin the target: the revert must hit the same monitor even if the selector changes meanwhile.
+            string? displayId = _selectedDisplayId;
+            await SetRefreshRateOnAsync(hz, displayId);
+            if (_disposed || CurrentRefreshRate != hz || previous <= 0 || displayId != _selectedDisplayId) return;
 
             bool keep;
             try { keep = ConfirmRefreshRateChange == null || await ConfirmRefreshRateChange(hz, previous); }
@@ -255,8 +330,8 @@ namespace PreySense.Frontend.ViewModels
             }
             if (keep || _disposed) return;
 
-            await SetRefreshRateAsync(previous);
-            if (!_disposed && CurrentRefreshRate == previous)
+            await SetRefreshRateOnAsync(previous, displayId);
+            if (!_disposed && displayId == _selectedDisplayId && CurrentRefreshRate == previous)
                 DiagnosticMessage = LocalizationService.Format("Display: reverted to {0} Hz", previous);
         }
 
@@ -272,8 +347,9 @@ namespace PreySense.Frontend.ViewModels
         }
 
 
+        /// <summary>Applies a rate to the display selected in the monitor selector.</summary>
         [RelayCommand]
-        public async Task SetRefreshRateAsync(object? hzParam)
+        public Task SetRefreshRateAsync(object? hzParam)
         {
             int hz = hzParam switch
             {
@@ -281,18 +357,25 @@ namespace PreySense.Frontend.ViewModels
                 string s when int.TryParse(s.Replace("Hz", "").Trim(), out int parsed) => parsed,
                 _ => 0
             };
+            return hz <= 0 ? Task.CompletedTask : SetRefreshRateOnAsync(hz, _selectedDisplayId);
+        }
+
+        /// <summary>Applies a rate to one display (null = built-in). The UI follows only if it is the selected one.</summary>
+        internal async Task SetRefreshRateOnAsync(int hz, string? displayId)
+        {
             if (hz <= 0) return;
+            bool shown() => displayId == _selectedDisplayId;
             try
             {
                 using var hardwareLease = await PreySense.Core.Services.HardwareOperationGate.EnterDisplaySwitchAsync();
                 var result = await Task.Run(() =>
                 {
-                    if (_hw.GetDisplayRefreshRate() == hz) return (applied: true, actual: hz);
-                    bool applied = _hw.SetDisplayRefreshRate(hz);
-                    int actual = _hw.GetDisplayRefreshRate();
+                    if (_hw.GetDisplayRefreshRate(displayId) == hz) return (applied: true, actual: hz);
+                    bool applied = _hw.SetDisplayRefreshRate(hz, displayId);
+                    int actual = _hw.GetDisplayRefreshRate(displayId);
                     return (applied, actual);
                 });
-                if (_disposed) return;
+                if (_disposed || !shown()) return;
                 UpdateLiveRefreshRate(result.actual > 0 ? result.actual : CurrentRefreshRate);
                 DiagnosticMessage = !result.applied
                     ? $"Display rejected {hz}Hz. Still at {CurrentRefreshRate}Hz."
@@ -302,7 +385,8 @@ namespace PreySense.Frontend.ViewModels
             }
             catch (Exception ex)
             {
-                if (!_disposed) UpdateLiveRefreshRate(CurrentRefreshRate);
+                if (_disposed || !shown()) return;
+                UpdateLiveRefreshRate(CurrentRefreshRate);
                 DiagnosticMessage = $"Could not change refresh rate: {ex.Message}";
             }
         }
@@ -325,23 +409,23 @@ namespace PreySense.Frontend.ViewModels
                 : "Auto Refresh Rate: Disabled";
         }
 
+        /// <summary>Auto refresh rate always targets the built-in panel, whatever the selector shows.</summary>
         internal void ApplyAutoRefreshForPower(bool onExternalPower)
         {
             if (!IsAutoRefreshRateEnabled)
                 return;
-
-            if (!IsRefreshRateControlAvailable)
-                return; // Built-in panel is off; never retime an external monitor.
-            int targetHz = onExternalPower ? HighestRefreshRate() : 60;
-            _ = SetRefreshRateAsync(targetHz);
+            _ = ApplyAutoRefreshForPowerAsync(onExternalPower);
         }
 
-        private int HighestRefreshRate()
+        internal async Task ApplyAutoRefreshForPowerAsync(bool onExternalPower)
         {
-            return AvailableRefreshRates
-                .Select(r => int.TryParse(r.Replace("Hz", "", StringComparison.OrdinalIgnoreCase).Trim(), out int val) ? val : 0)
-                .DefaultIfEmpty(240)
-                .Max();
+            List<int> rates;
+            try { rates = await Task.Run(() => _hw.GetSupportedRefreshRates((string?)null)); }
+            catch { return; }
+            // Built-in panel off: never retime an external monitor.
+            if (rates.Count == 0) return;
+            int targetHz = onExternalPower ? rates.Max() : 60;
+            await SetRefreshRateOnAsync(targetHz, null);
         }
 
 

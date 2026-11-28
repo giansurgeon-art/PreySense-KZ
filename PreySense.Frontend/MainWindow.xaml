@@ -240,6 +240,22 @@
                          Style="{StaticResource OriginalStatusTextStyle}" HorizontalAlignment="Right"
                          VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
             </Grid>
+            <!-- Monitor selector: only with an external display active. Picking a monitor never retimes it;
+                 only a refresh-rate pick does. -->
+            <ComboBox x:Name="DisplaySelectorComboBox"
+                      AutomationProperties.AutomationId="CmbRefreshRateDisplay"
+                      Height="38" Margin="3,2,3,4"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      VerticalContentAlignment="Center"
+                      Padding="12,4"
+                      BorderThickness="0"
+                      FontSize="{DynamicResource FontSizeTile}"
+                      IsTextSearchEnabled="False"
+                      DisplayMemberPath="Name"
+                      ItemsSource="{Binding AvailableDisplays}"
+                      SelectedItem="{Binding SelectedDisplayChoice, Mode=TwoWay}"
+                      Visibility="{Binding IsDisplaySelectorVisible, Converter={StaticResource BoolToVis}}"/>
             <Grid Margin="0,2,0,2">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*" />

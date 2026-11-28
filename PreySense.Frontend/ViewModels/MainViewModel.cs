@@ -245,18 +245,7 @@ namespace PreySense.Frontend.ViewModels
                 }
                 return (liveDdsStatus, biosDiscrete);
             });
-            var refreshTask = Task.Run(() =>
-            {
-                System.Collections.Generic.List<int>? rates = null;
-                int refreshRate = 0;
-                try
-                {
-                    rates = _hw.GetSupportedRefreshRates();
-                    refreshRate = _hw.GetDisplayRefreshRate();
-                }
-                catch { }
-                return (rates, refreshRate);
-            });
+            var refreshTask = Task.Run(ReadRefreshRateSnapshot);
             await Task.WhenAll(gpuTask, refreshTask);
             var gpu = await gpuTask;
             var refresh = await refreshTask;
@@ -269,7 +258,7 @@ namespace PreySense.Frontend.ViewModels
                     IsBiosDiscreteGpuActive = gpu.biosDiscrete.Value;
                 if (IsBiosDiscreteGpuActive) GpuMuxModeName = "dGPU Only";
                 else ApplyDdsStatus(gpu.liveDdsStatus);
-                ApplyRefreshRateOptions(refresh.rates, refresh.refreshRate);
+                ApplyRefreshRateSnapshot(refresh);
             });
 
         }
