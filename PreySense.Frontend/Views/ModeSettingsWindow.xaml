@@ -69,7 +69,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <controls:ThemedIcon Source="pack://application:,,,/PreySense;component/Resources/icons8-automation-32.png" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Automatic}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="CPU Boost Tuning" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                     </StackPanel>
                                     <controls:RectangularSwitch x:Name="SwitchApplyCpuBoost" Grid.Column="1"
@@ -94,7 +94,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <controls:ThemedIcon Source="pack://application:,,,/PreySense;component/Resources/icons8-processor-32.png" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Cpu}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="CPU Power Limits" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                     </StackPanel>
                                     <controls:RectangularSwitch x:Name="SwitchApplyCpuLimits" Grid.Column="1"
@@ -146,7 +146,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <controls:ThemedIcon Source="pack://application:,,,/PreySense;component/Resources/icons8-gauge-32.png"
+                                        <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gauge}"
                                             Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="GPU Overclocking" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                     </StackPanel>
@@ -182,7 +182,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <controls:ThemedIcon Source="pack://application:,,,/PreySense;component/Resources/icons8-video-card-32.png" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gpu}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="GPU Power Limits" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                     </StackPanel>
                                     <controls:RectangularSwitch x:Name="SwitchApplyGpuLimits" Grid.Column="1"

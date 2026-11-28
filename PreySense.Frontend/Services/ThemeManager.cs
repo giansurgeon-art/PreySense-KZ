@@ -12,6 +12,36 @@ public static class ThemeManager
     public static bool IsLightTheme => CurrentTheme == ApplicationTheme.Light;
     public static bool IsGlassTheme => CurrentTheme == ApplicationTheme.Glass && IsGlassSupported;
     public static bool IsGlassSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
+    public static bool IsGraphiteTheme => CurrentTheme == ApplicationTheme.Graphite;
+
+    /// <summary>
+    /// Graphite: the grey dark palette PreySense used before 3.0.7 (#1C1C1C window, #2E2E2E tiles), with
+    /// today's accent. Everything not listed here falls back to the Dark palette.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Color> GraphitePalette = new Dictionary<string, Color>
+    {
+        ["WindowBgColor"] = Parse("#1C1C1C"),
+        ["CardBgColor"] = Parse("#1C1C1C"),
+        ["ToastSurfaceColor"] = Parse("#242424"),
+        ["ButtonMainColor"] = Parse("#2E2E2E"),
+        ["ButtonSecondColor"] = Parse("#242424"),
+        ["ButtonHoverColor"] = Parse("#383838"),
+        ["BorderMainColor"] = Parse("#373737"),
+        ["BorderSecondColor"] = Parse("#2A2A2A"),
+        ["ControlTrackColor"] = Parse("#282B32"),
+        ["DisabledControlColor"] = Parse("#3A3A3A"),
+        ["ControlTrackFillColor"] = Parse("#4A5260"),
+        ["ControlSelectedColor"] = Parse("#333333"),
+        ["ControlActiveColor"] = Parse("#3A3A3A"),
+        ["TextMutedColor"] = Parse("#8A8A8A")
+    };
+
+    /// <summary>The dark-family value for a palette key: Graphite overrides, otherwise Dark.</summary>
+    private static Color DarkColor(string key) =>
+        IsGraphiteTheme && GraphitePalette.TryGetValue(key, out var graphite) ? graphite : Palette[key].Dark;
+
+    /// <summary>Solid window surface of the current theme (used before WPF paints, e.g. DWM composition).</summary>
+    public static Color WindowBackground => IsLightTheme ? Palette["WindowBgColor"].Light : DarkColor("WindowBgColor");
 
     private static readonly IReadOnlyDictionary<string, Color> GlassPalette = new Dictionary<string, Color>
     {
@@ -91,31 +121,31 @@ public static class ThemeManager
         {
             foreach (var (key, colors) in Palette)
             {
-                var color = glass && GlassPalette.TryGetValue(key, out var translucent) ? translucent : isLight ? colors.Light : colors.Dark;
+                var color = glass && GlassPalette.TryGetValue(key, out var translucent) ? translucent : isLight ? colors.Light : DarkColor(key);
                 Application.Current.Resources[key] = color;
                 SetBrush(key.Replace("Color", "Brush", StringComparison.Ordinal), color);
             }
 
-            SetBrush("SelectedTileGradientBrush", glass ? Parse("#3514151C") : isLight ? Parse("#EAF1FE") : Parse("#141414"));
-            SetBrush("ButtonRaisedBgBrush", glass ? Parse("#3514151C") : isLight ? Parse("#FFFFFF") : Parse("#141414"));
-            SetBrush("ButtonRaisedBorderBrush", glass ? Parse("#60E1EFFF") : isLight ? Parse("#C8CED6") : Parse("#2A2A2A"));
-            SetBrush("WindowHostBgBrush", glass ? Colors.Transparent : isLight ? Parse("#F5F6F8") : Parse("#0A0A0A"));
+            SetBrush("SelectedTileGradientBrush", glass ? Parse("#3514151C") : isLight ? Parse("#EAF1FE") : DarkColor("ButtonMainColor"));
+            SetBrush("ButtonRaisedBgBrush", glass ? Parse("#3514151C") : isLight ? Parse("#FFFFFF") : DarkColor("ButtonMainColor"));
+            SetBrush("ButtonRaisedBorderBrush", glass ? Parse("#60E1EFFF") : isLight ? Parse("#C8CED6") : DarkColor("BorderMainColor"));
+            SetBrush("WindowHostBgBrush", glass ? Colors.Transparent : WindowBackground);
             // Glass popups use a translucent tint over DWM acrylic (PopupGlassBackdrop).
-            SetBrush("PopupBgBrush", glass ? Parse("#E608080C") : isLight ? Parse("#F5F6F8") : Parse("#0A0A0A"));
-            SetBrush("PopupBorderBrush", glass ? Parse("#40FFFFFF") : isLight ? Parse("#C8CED6") : Parse("#2A2A2A"));
-            SetBrush("PopupItemHoverBrush", glass ? Parse("#5A12141A") : isLight ? Palette["ButtonHoverColor"].Light : Palette["ButtonHoverColor"].Dark);
+            SetBrush("PopupBgBrush", glass ? Parse("#E608080C") : WindowBackground);
+            SetBrush("PopupBorderBrush", glass ? Parse("#40FFFFFF") : isLight ? Parse("#C8CED6") : DarkColor("BorderMainColor"));
+            SetBrush("PopupItemHoverBrush", glass ? Parse("#5A12141A") : isLight ? Palette["ButtonHoverColor"].Light : DarkColor("ButtonHoverColor"));
             // Dropdowns retain their filled selected-item state in Glass.
-            SetBrush("PopupItemSelectedBrush", glass ? Parse("#5A12141A") : isLight ? Palette["ControlSelectedColor"].Light : Palette["ControlSelectedColor"].Dark);
-            SetBrush("BorderSubtleBrush", glass ? GlassPalette["BorderSecondColor"] : isLight ? Palette["BorderSecondColor"].Light : Palette["BorderSecondColor"].Dark);
-            SetBrush("ElevatedCardBgBrush", glass ? GlassPalette["ButtonSecondColor"] : isLight ? Palette["ButtonSecondColor"].Light : Palette["ButtonSecondColor"].Dark);
+            SetBrush("PopupItemSelectedBrush", glass ? Parse("#5A12141A") : isLight ? Palette["ControlSelectedColor"].Light : DarkColor("ControlSelectedColor"));
+            SetBrush("BorderSubtleBrush", glass ? GlassPalette["BorderSecondColor"] : isLight ? Palette["BorderSecondColor"].Light : DarkColor("BorderSecondColor"));
+            SetBrush("ElevatedCardBgBrush", glass ? GlassPalette["ButtonSecondColor"] : isLight ? Palette["ButtonSecondColor"].Light : DarkColor("ButtonSecondColor"));
 
-            SetBrush("WindowShellBgBrush", isLight ? Parse("#F5F6F8") : Parse("#0A0A0A"));
+            SetBrush("WindowShellBgBrush", WindowBackground);
             SetBrush("WindowShellBorderBrush", Colors.Transparent);
-            SetBrush("SeparatorBrush", glass ? Parse("#28FFFFFF") : isLight ? Palette["BorderMainColor"].Light : Palette["BorderMainColor"].Dark);
+            SetBrush("SeparatorBrush", glass ? Parse("#28FFFFFF") : isLight ? Palette["BorderMainColor"].Light : DarkColor("BorderMainColor"));
             Application.Current.Resources["WindowShellBorderThickness"] = new Thickness(0);
             Application.Current.Resources["SelectedControlBorderThickness"] = new Thickness(2);
-            SetBrush("InputBgBrush", isLight ? Palette["ButtonMainColor"].Light : Palette["ButtonMainColor"].Dark);
-            SetBrush("InputFocusBgBrush", isLight ? Palette["ButtonMainColor"].Light : Palette["ButtonMainColor"].Dark);
+            SetBrush("InputBgBrush", isLight ? Palette["ButtonMainColor"].Light : DarkColor("ButtonMainColor"));
+            SetBrush("InputFocusBgBrush", isLight ? Palette["ButtonMainColor"].Light : DarkColor("ButtonMainColor"));
             Application.Current.Resources["MainSectionMargin"] = new Thickness(0, 0, 0, glass ? 12 : 8);
             if (glass)
             {
@@ -148,7 +178,7 @@ public static class ThemeManager
                 SetBrush(key, Colors.Transparent);
 
             // Active performance modes keep the ordinary fill; colored/Accent border identifies selection.
-            SetBrush("PerformanceModeActiveBrush", glass ? Parse("#3514151C") : isLight ? Parse("#EAF1FE") : Parse("#141414"));
+            SetBrush("PerformanceModeActiveBrush", glass ? Parse("#3514151C") : isLight ? Parse("#EAF1FE") : DarkColor("ButtonMainColor"));
 
             PopupGlassBackdrop.RefreshTheme();
 

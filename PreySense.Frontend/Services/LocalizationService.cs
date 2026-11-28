@@ -124,6 +124,7 @@ public static class LocalizationService
     {
         if (element == null) return;
         Apply(element, System.Windows.Automation.AutomationProperties.NameProperty);
+        Apply(element, FrameworkElement.ToolTipProperty);
 
         switch (element)
         {
@@ -141,6 +142,7 @@ public static class LocalizationService
             case WindowTitleBar bar:
                 Apply(bar, WindowTitleBar.TitleProperty);
                 Apply(bar, WindowTitleBar.SubtitleProperty);
+                Apply(bar, WindowTitleBar.CloseToolTipProperty);
                 if (bar.Actions is DependencyObject actions)
                     LocalizeTree(actions);
                 return;

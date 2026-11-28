@@ -54,6 +54,16 @@ namespace PreySense.Frontend.Controls
             set => SetValue(ActionsProperty, value);
         }
 
+        public static readonly DependencyProperty CloseToolTipProperty =
+            DependencyProperty.Register(nameof(CloseToolTip), typeof(string), typeof(WindowTitleBar), new PropertyMetadata(null));
+
+        /// <summary>Optional tooltip for the close button (e.g. the main window only hides to the tray).</summary>
+        public string? CloseToolTip
+        {
+            get => (string?)GetValue(CloseToolTipProperty);
+            set => SetValue(CloseToolTipProperty, value);
+        }
+
         public event RoutedEventHandler? CloseClick;
 
         private static void OnCaptionChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

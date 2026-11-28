@@ -22,8 +22,8 @@
                 <StackPanel x:Name="CustomContent">
                 <controls:LabeledTabSwitcher x:Name="FanTabs" Margin="{StaticResource StandardSectionMargin}"
                     LeftText="CPU Fan" RightText="GPU Fan"
-                    LeftIcon="pack://application:,,,/PreySense;component/Resources/icons8-processor-32.png"
-                    RightIcon="pack://application:,,,/PreySense;component/Resources/icons8-video-card-32.png"
+                    LeftGlyph="{x:Static controls:Glyphs.Cpu}"
+                    RightGlyph="{x:Static controls:Glyphs.Gpu}"
                     SelectionChanged="FanTab_Changed"/>
                 <StackPanel>
                     <UniformGrid Columns="2" Margin="0,0,0,8">

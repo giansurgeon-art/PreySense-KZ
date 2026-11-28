@@ -66,9 +66,9 @@
         },
         "Theme": {
           "type": ["string", "null"],
-          "enum": ["Dark", "Light", "Glass", null],
+          "enum": ["Dark", "Light", "Glass", "Graphite", null],
           "title": "Theme",
-          "description": "Glass uses Windows 11 Desktop Acrylic with translucent controls. Defaults to Dark when null."
+          "description": "Dark is near-black; Graphite is the classic grey dark palette; Glass uses Windows 11 Desktop Acrylic with translucent controls. Defaults to Dark when null."
         },
         "HardwareTuningEnabled": {
           "type": "boolean",

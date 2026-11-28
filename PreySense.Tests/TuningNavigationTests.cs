@@ -29,13 +29,17 @@ public class TuningNavigationTests
         Assert.AreEqual("Separator", section.ElementsAfterSelf().First().Name.LocalName);
         var gamesButton = main.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.AutomationId" && a.Value == "BtnNavGames"));
         Assert.AreEqual("{Binding IsGameModeEnabled, Converter={StaticResource BoolToVis}}", (string?)gamesButton.Attribute("Visibility"));
-        Assert.AreEqual("1", (string?)gamesButton.Parent!.Attribute("Rows"));
-        Assert.AreEqual("{Binding FooterBottomRowColumns}", (string?)gamesButton.Parent!.Attribute("Columns"));
+        // Bottom footer row shares the top row's three columns: [Tuning (+Games slot)] [Games] [Quit].
+        Assert.AreEqual("Grid", gamesButton.Parent!.Name.LocalName);
+        Assert.AreEqual("1", (string?)gamesButton.Attribute(XName.Get("Grid.Column")));
 
         var modeButton = main.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.AutomationId" && a.Value == "BtnNavMode"));
         Assert.IsNull(modeButton.Attribute("Visibility"));
-        Assert.AreEqual("1", (string?)modeButton.Parent!.Attribute("Rows"));
+        Assert.AreSame(gamesButton.Parent, modeButton.Parent);
+        Assert.AreEqual("0", (string?)modeButton.Attribute(XName.Get("Grid.Column")));
+        Assert.AreEqual("{Binding FooterTuningColumnSpan}", (string?)modeButton.Attribute(XName.Get("Grid.ColumnSpan")));
         var quit = main.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.AutomationId" && a.Value == "BtnNavQuit"));
         Assert.IsNull(quit.Attribute("Visibility"));
+        Assert.AreEqual("2", (string?)quit.Attribute(XName.Get("Grid.Column")));
     }
 }

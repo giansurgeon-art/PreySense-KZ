@@ -37,6 +37,8 @@ namespace PreySense.Frontend.ViewModels
         public ObservableCollection<DisplayChoice> AvailableDisplays { get; } = new();
         [ObservableProperty] private DisplayChoice? _selectedDisplayChoice;
         [ObservableProperty] private bool _isDisplaySelectorVisible;
+        /// <summary>Auto refresh rate only retimes the built-in panel; disabled while a monitor is selected.</summary>
+        [ObservableProperty] private bool _isBuiltInDisplaySelected = true;
         private volatile string? _selectedDisplayId;
         private bool _isUpdatingDisplayChoices;
 
@@ -112,6 +114,7 @@ namespace PreySense.Frontend.ViewModels
                     foreach (var choice in choices) AvailableDisplays.Add(choice);
                 }
                 _selectedDisplayId = selectedId;
+                IsBuiltInDisplaySelected = selectedId is null;
                 // Built-in off and no monitor picked yet: nothing selected, control disabled with a hint.
                 SelectedDisplayChoice = AvailableDisplays.FirstOrDefault(c => c.Id == selectedId);
                 IsDisplaySelectorVisible = displays.Any(d => !d.IsBuiltIn);
@@ -139,6 +142,7 @@ namespace PreySense.Frontend.ViewModels
         {
             if (_isUpdatingDisplayChoices || value == null) return;
             _selectedDisplayId = value.Id;
+            IsBuiltInDisplaySelected = value.Id is null;
             _ = RefreshSelectedDisplayRatesAsync();
         }
 

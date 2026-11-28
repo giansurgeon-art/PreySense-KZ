@@ -43,12 +43,12 @@ Opt-in foreground game detection (`Games`) maps executables to a performance mod
 ### Battery and system
 - Charge limit (80% or 100%) and USB power-off charging cutoff (0%, 10%, 20%, or 30%).
 - LCD Overdrive toggle when supported by firmware.
-- Run on Windows startup; Dark, Light, and Glass themes.
+- Run on Windows startup; Dark, Graphite, Light, and Glass themes.
 - In-app update checks with option to skip a version.
 - Languages: English, Simplified Chinese, Hindi, Spanish, French, Turkish
 
 ### Appearance
-Settings → Theme offers Dark, Light, and Glass. Glass uses the Windows 11 Desktop Acrylic backdrop with translucent controls and applies immediately to open windows. Windows 11 build 22621 or later is required for the native backdrop; older Windows versions keep a readable solid dark surface. Dropdown popups share the control material tint. The choice is saved in `General.Theme`; existing settings without that field retain their `LightTheme` preference.
+Settings → Theme offers Dark (near-black), Graphite (classic grey), Light, and Glass. Glass uses the Windows 11 Desktop Acrylic backdrop with translucent controls and applies immediately to open windows. Windows 11 build 22621 or later is required for the native backdrop; older Windows versions keep a readable solid dark surface. Dropdown popups share the control material tint. The choice is saved in `General.Theme`; existing settings without that field retain their `LightTheme` preference.
 
 ## Screenshots
 

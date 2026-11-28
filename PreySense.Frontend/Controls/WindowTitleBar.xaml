@@ -22,6 +22,7 @@
             <Button AutomationProperties.AutomationId="BtnClose"
                     Style="{DynamicResource TitleBarCloseButtonStyle}"
                     Content="✕"
+                    ToolTip="{Binding CloseToolTip, ElementName=Root}"
                     FontSize="{DynamicResource FontSizeBody}"
                     Click="CloseButton_Click"/>
         </StackPanel>

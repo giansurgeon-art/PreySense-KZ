@@ -79,7 +79,7 @@ public class LocalizationTests
             LocalizationService.SetLanguage("es-ES", persist: false);
             Assert.AreEqual("Salir", LocalizationService.Translate("Quit"));
             Assert.AreEqual("Límite de carga de batería", LocalizationService.Translate("Battery Charge Limit"));
-            Assert.AreEqual("¿Restablecer Equilibrado a los ajustes de fábrica y aplicarlos ahora?",
+            Assert.AreEqual("¿Restablecer Equilibrado a la configuración de potencia de fábrica y aplicarla ahora?",
                 LocalizationService.Format("Reset {0} to factory power settings and apply them now?", LocalizationService.Translate("Balanced")));
             Assert.AreEqual(3, LocalizationService.LanguageIndex);
 

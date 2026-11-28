@@ -25,6 +25,16 @@ namespace PreySense.Frontend.Controls
             set => SetValue(IconProperty, value);
         }
 
+        public static readonly DependencyProperty IconGlyphProperty =
+            DependencyProperty.Register(nameof(IconGlyph), typeof(string), typeof(SettingSwitchRow), new PropertyMetadata(null));
+
+        /// <summary>Fluent icon (see <see cref="Glyphs"/>); preferred over <see cref="Icon"/>.</summary>
+        public string? IconGlyph
+        {
+            get => (string?)GetValue(IconGlyphProperty);
+            set => SetValue(IconGlyphProperty, value);
+        }
+
         public static readonly DependencyProperty TitleProperty =
             DependencyProperty.Register(
                 nameof(Title),

@@ -51,6 +51,25 @@ namespace PreySense.Frontend.Controls
             set => SetValue(RightIconProperty, value);
         }
 
+        public static readonly DependencyProperty LeftGlyphProperty =
+            DependencyProperty.Register(nameof(LeftGlyph), typeof(string), typeof(LabeledTabSwitcher), new PropertyMetadata(null));
+
+        /// <summary>Fluent icon (see <see cref="Glyphs"/>); preferred over <see cref="LeftIcon"/>.</summary>
+        public string? LeftGlyph
+        {
+            get => (string?)GetValue(LeftGlyphProperty);
+            set => SetValue(LeftGlyphProperty, value);
+        }
+
+        public static readonly DependencyProperty RightGlyphProperty =
+            DependencyProperty.Register(nameof(RightGlyph), typeof(string), typeof(LabeledTabSwitcher), new PropertyMetadata(null));
+
+        public string? RightGlyph
+        {
+            get => (string?)GetValue(RightGlyphProperty);
+            set => SetValue(RightGlyphProperty, value);
+        }
+
         public static readonly DependencyProperty SelectedIndexProperty =
             DependencyProperty.Register(nameof(SelectedIndex), typeof(int), typeof(LabeledTabSwitcher),
                 new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectedIndexChanged));

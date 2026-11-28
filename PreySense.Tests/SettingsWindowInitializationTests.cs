@@ -62,7 +62,7 @@ public class SettingsWindowInitializationTests
                     Assert.AreEqual(150d, ((SettingDropdownRow)window.FindName("LanguageSelector")).DropdownWidth);
                     var themes = (SettingDropdownRow)window.FindName("ThemeSelector");
                     Assert.AreEqual(110d, themes.DropdownWidth);
-                    CollectionAssert.AreEqual(new[] { "Dark", "Light", "Glass" }, themes.Items
+                    CollectionAssert.AreEqual(new[] { "Dark", "Light", "Glass", "Graphite" }, themes.Items
                         .Cast<System.Windows.Controls.ComboBoxItem>().Select(item => (string)item.Content).ToArray());
                     var metrics = new MetricsWindow();
                     try

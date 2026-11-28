@@ -54,6 +54,7 @@
                                 <ComboBoxItem Content="Dark"/>
                                 <ComboBoxItem Content="Light"/>
                                 <ComboBoxItem Content="Glass"/>
+                                <ComboBoxItem Content="Graphite"/>
                             </controls:SettingDropdownRow>
 
                             <Separator Margin="0,8,0,12"/>

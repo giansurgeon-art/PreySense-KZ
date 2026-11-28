@@ -12,8 +12,7 @@ internal static class NativeWindowBackdrop
     private const int NoBackdrop = 1, DesktopAcrylic = 3, RoundedCorners = 2;
     private const uint NoBorder = 0xFFFFFFFE;
 
-    internal static Color SolidBackground => ThemeManager.IsLightTheme
-        ? Color.FromRgb(245, 246, 248) : Color.FromRgb(10, 10, 10);
+    internal static Color SolidBackground => ThemeManager.WindowBackground;
 
     internal static bool Apply(HwndSource source, bool acrylic)
     {

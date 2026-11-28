@@ -68,14 +68,14 @@ namespace PreySense.Frontend.Views
             base.OnClosed(e);
         }
 
-        private void Display(string modeName, string iconPath)
+        private void Display(string modeName, string iconGlyph)
         {
             long generation = ++_displayGeneration;
             _hideTimer.Stop();
             BeginAnimation(OpacityProperty, null);
 
             ModeLabel.Text = modeName;
-            IconPathShape.Data = Geometry.Parse(iconPath);
+            ModeIcon.Glyph = iconGlyph;
             ToastBorder.BorderThickness = new Thickness(0);
             Opacity = 0;
 
@@ -138,12 +138,12 @@ namespace PreySense.Frontend.Views
 
         private static string GetModeAppearance(byte mode) => mode switch
         {
-            0x00 => ModeIconData.Quiet,
-            0x01 => ModeIconData.Balanced,
-            0x04 => ModeIconData.Performance,
-            0x05 => ModeIconData.Turbo,
-            0x06 => ModeIconData.Eco,
-            _ => ModeIconData.Balanced
+            0x00 => Controls.Glyphs.Quiet,
+            0x01 => Controls.Glyphs.Balanced,
+            0x04 => Controls.Glyphs.Performance,
+            0x05 => Controls.Glyphs.Turbo,
+            0x06 => Controls.Glyphs.Eco,
+            _ => Controls.Glyphs.Balanced
         };
 
         [StructLayout(LayoutKind.Sequential)]

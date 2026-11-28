@@ -7,10 +7,10 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <controls:WindowTitleBar xmlns:services="clr-namespace:PreySense.Frontend.Services" Grid.Row="0" Subtitle="{x:Static services:UpdateCheckService.DisplayVersion}">
+      <controls:WindowTitleBar xmlns:services="clr-namespace:PreySense.Frontend.Services" Grid.Row="0" Subtitle="{x:Static services:UpdateCheckService.DisplayVersion}" CloseToolTip="Hide to tray">
         <controls:WindowTitleBar.Actions>
-          <Button AutomationProperties.AutomationId="BtnSettings" Style="{StaticResource TitleBarButtonStyle}" Click="SettingsButton_Click">
-            <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-settings-32.png" Width="14" Height="14" />
+          <Button AutomationProperties.AutomationId="BtnSettings" Style="{StaticResource TitleBarButtonStyle}" Click="SettingsButton_Click" ToolTip="App settings">
+            <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Settings}" Width="14" Height="14" />
           </Button>
         </controls:WindowTitleBar.Actions>
       </controls:WindowTitleBar>
@@ -23,7 +23,7 @@
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-gauge-32.png" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gauge}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock Text="Performance Mode" Style="{StaticResource OriginalSectionTitleStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal"
@@ -49,7 +49,7 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Path Data="{x:Static local:ModeIconData.EcoGeometry}" Fill="{DynamicResource IconForegroundBrush}" Width="17" Height="17" Stretch="Uniform" Margin="0,0,0,5" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Eco}" Foreground="{DynamicResource IconForegroundBrush}" Width="18" Height="18" Margin="0,0,0,5" />
                   <TextBlock FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" Text="Eco" />
                 </StackPanel>
               </Button>
@@ -67,7 +67,7 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Path Data="{x:Static local:ModeIconData.QuietGeometry}" Fill="{DynamicResource IconForegroundBrush}" Width="17" Height="17" Stretch="Uniform" Margin="0,0,0,5" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Quiet}" Foreground="{DynamicResource IconForegroundBrush}" Width="18" Height="18" Margin="0,0,0,5" />
                   <TextBlock Text="Quiet" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
@@ -85,7 +85,7 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Path Data="{x:Static local:ModeIconData.BalancedGeometry}" Fill="{DynamicResource IconForegroundBrush}" Width="17" Height="17" Stretch="Uniform" Margin="0,0,0,5" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Balanced}" Foreground="{DynamicResource IconForegroundBrush}" Width="18" Height="18" Margin="0,0,0,5" />
                   <TextBlock Text="Balanced" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
@@ -103,7 +103,7 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Path Data="{x:Static local:ModeIconData.PerformanceGeometry}" Fill="{DynamicResource IconForegroundBrush}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,0,5" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Performance}" Foreground="{DynamicResource IconForegroundBrush}" Width="18" Height="18" Margin="0,0,0,5" />
                   <TextBlock Text="Performance" FontSize="{DynamicResource FontSizeTile}" TextTrimming="CharacterEllipsis" TextAlignment="Center" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
@@ -121,7 +121,7 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Path Data="{x:Static local:ModeIconData.TurboGeometry}" Fill="{DynamicResource IconForegroundBrush}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,0,5" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Turbo}" Foreground="{DynamicResource IconForegroundBrush}" Width="18" Height="18" Margin="0,0,0,5" />
                   <TextBlock Text="Turbo" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
@@ -136,7 +136,7 @@
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-video-card-32.png" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gpu}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock Text="GPU Mode" Style="{StaticResource OriginalSectionTitleStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal"
@@ -160,8 +160,8 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-automation-32.png" Width="20" Height="20" Margin="0,0,0,2" />
-                  <TextBlock Text="Auto" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" TextAlignment="Center" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Automatic}" Width="20" Height="20" Margin="0,0,0,2" />
+                  <Grid Height="32"><TextBlock Text="Auto" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
                 </StackPanel>
               </Button>
               <Button Height="62" Margin="3" CommandParameter="0" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
@@ -176,18 +176,8 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Path Data="{x:Static local:ModeIconData.OptimusGpuGeometry}"
-                        Stroke="{DynamicResource IconForegroundBrush}"
-                        StrokeThickness="1.8"
-                        StrokeStartLineCap="Round"
-                        StrokeEndLineCap="Round"
-                        StrokeLineJoin="Round"
-                        Fill="Transparent"
-                        Width="20"
-                        Height="20"
-                        Stretch="Uniform"
-                        Margin="0,0,0,2" />
-                  <TextBlock Text="Optimus" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" TextAlignment="Center" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.SwitchGpu}" Foreground="{DynamicResource IconForegroundBrush}" Width="20" Height="20" Margin="0,0,0,2" />
+                  <Grid Height="32"><TextBlock Text="Optimus" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
                 </StackPanel>
               </Button>
               <Button Height="62" Margin="3" CommandParameter="2" Command="{Binding SetGpuMuxModeCommand}" Visibility="{Binding ShowDdsGpuTiles, Converter={StaticResource BoolToVis}}">
@@ -202,8 +192,8 @@
                   </Style>
                 </FrameworkElement.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-game-controller-48.png" Width="20" Height="20" Margin="0,0,0,2" />
-                  <TextBlock Text="Advanced Optimus" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gamepad}" Width="20" Height="20" Margin="0,0,0,2" />
+                  <Grid Height="32"><TextBlock Text="Advanced Optimus" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
                 </StackPanel>
               </Button>
               <Button Height="62" Margin="3" Command="{Binding SetBiosDiscreteGpuCommand}">
@@ -218,8 +208,8 @@
                   </Style>
                 </Button.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-video-card-32.png" Width="20" Height="20" Margin="0,0,0,2" />
-                  <TextBlock Text="dGPU Only" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gpu}" Width="20" Height="20" Margin="0,0,0,2" />
+                  <Grid Height="32"><TextBlock Text="dGPU Only" FontSize="{DynamicResource FontSizeTile}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15" LineStackingStrategy="BlockLineHeight" /></Grid>
                 </StackPanel>
               </Button>
             </UniformGrid>
@@ -233,36 +223,39 @@
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-laptop-32.png" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Laptop}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock Text="Display" Style="{StaticResource OriginalSectionTitleStyle}" />
               </StackPanel>
               <TextBlock Grid.Column="1" Text="{Binding ActiveGpuDisplayMode, Mode=OneWay}"
                          Style="{StaticResource OriginalStatusTextStyle}" HorizontalAlignment="Right"
                          VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
             </Grid>
-            <!-- Monitor selector: only with an external display active. Picking a monitor never retimes it;
-                 only a refresh-rate pick does. -->
-            <ComboBox x:Name="DisplaySelectorComboBox"
-                      AutomationProperties.AutomationId="CmbRefreshRateDisplay"
-                      Height="38" Margin="3,2,3,4"
-                      HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Center"
-                      VerticalContentAlignment="Center"
-                      Padding="12,4"
-                      BorderThickness="0"
-                      FontSize="{DynamicResource FontSizeTile}"
-                      IsTextSearchEnabled="False"
-                      DisplayMemberPath="Name"
-                      ItemsSource="{Binding AvailableDisplays}"
-                      SelectedItem="{Binding SelectedDisplayChoice, Mode=TwoWay}"
-                      Visibility="{Binding IsDisplaySelectorVisible, Converter={StaticResource BoolToVis}}"/>
+            <!-- One row: [monitor] [Auto] [rate]. The monitor column only exists with an external display
+                 active; choosing a monitor never retimes it, only a refresh-rate pick does. Auto refresh
+                 rate applies to the built-in panel, so it is disabled while an external monitor is selected. -->
             <Grid Margin="0,2,0,2">
               <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="1*" />
                 <ColumnDefinition Width="2*" />
               </Grid.ColumnDefinitions>
 
-              <Button Grid.Column="0" Height="38" Padding="12,4" HorizontalAlignment="Stretch" Margin="3,0,6,0" Command="{Binding ToggleAutoRefreshRateCommand}">
+              <ComboBox x:Name="DisplaySelectorComboBox"
+                        AutomationProperties.AutomationId="CmbRefreshRateDisplay"
+                        Grid.Column="0" Width="164" Height="38" Margin="3,0,6,0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Padding="10,4"
+                        BorderThickness="0"
+                        FontSize="{DynamicResource FontSizeTile}"
+                        IsTextSearchEnabled="False"
+                        ItemsSource="{Binding AvailableDisplays}"
+                        SelectedItem="{Binding SelectedDisplayChoice, Mode=TwoWay}"
+                        ToolTip="{Binding SelectedDisplayChoice.Name}"
+                        Visibility="{Binding IsDisplaySelectorVisible, Converter={StaticResource BoolToVis}}"/>
+
+              <Button Grid.Column="1" Height="38" Padding="12,4" HorizontalAlignment="Stretch" Margin="3,0,6,0" Command="{Binding ToggleAutoRefreshRateCommand}"
+                      IsEnabled="{Binding IsBuiltInDisplaySelected}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonActionStyle}" TargetType="{x:Type Button}">
                     <Style.Triggers>
@@ -280,7 +273,7 @@
                    arrow keys / type-ahead on the closed box never switch display modes. -->
               <ComboBox x:Name="RefreshRateComboBox"
                         AutomationProperties.AutomationId="CmbRefreshRate"
-                        Grid.Column="1" Height="38" Margin="0,0,3,0"
+                        Grid.Column="2" Height="38" Margin="0,0,3,0"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
@@ -299,9 +292,8 @@
             </Grid>
           </StackPanel>
         </Border>
-        <Separator HorizontalAlignment="Center" Width="100" Margin="0,13,0,5"/>
       </StackPanel>
-      <Grid Grid.Row="2" Margin="14,2,14,16">
+      <Grid Grid.Row="2" Margin="14,12,14,16">
         <Grid.RowDefinitions>
           <RowDefinition Height="34"/>
           <RowDefinition Height="6"/>
@@ -310,45 +302,51 @@
         <UniformGrid Grid.Row="0" Columns="3" HorizontalAlignment="Stretch">
           <Button AutomationProperties.AutomationId="BtnNavLighting" Style="{StaticResource WindowFooterButtonStyle}" Click="KeyboardButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-color-32.png" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Lighting}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
               <TextBlock Text="Lighting" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button AutomationProperties.AutomationId="BtnNavMetrics" Style="{StaticResource WindowFooterButtonStyle}" Click="MetricsButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-soonvibes-32.png" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Overlay}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
               <TextBlock Text="Overlay" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button AutomationProperties.AutomationId="BtnNavFans" Style="{StaticResource WindowFooterButtonStyle}" Click="FansButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-fan-32.png" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Data="{x:Static controls:Glyphs.Fan}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
               <TextBlock Text="Fans" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </UniformGrid>
-        <UniformGrid Grid.Row="2" Rows="1" Columns="{Binding FooterBottomRowColumns}" HorizontalAlignment="Stretch">
-          <Button AutomationProperties.AutomationId="BtnNavGames"
+        <!-- Same three columns as the row above so the buttons line up; Tuning takes the Games slot when Games is off. -->
+        <Grid Grid.Row="2" HorizontalAlignment="Stretch">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Button AutomationProperties.AutomationId="BtnNavGames" Grid.Column="1"
                   Visibility="{Binding IsGameModeEnabled, Converter={StaticResource BoolToVis}}"
                   Style="{StaticResource WindowFooterButtonStyle}" Click="GamesButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-game-controller-48.png" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gamepad}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
               <TextBlock Text="Games" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button AutomationProperties.AutomationId="BtnNavMode" Style="{StaticResource WindowFooterButtonStyle}" Click="ModeSettingsButton_Click">
+          <Button AutomationProperties.AutomationId="BtnNavMode" Grid.Column="0" Grid.ColumnSpan="{Binding FooterTuningColumnSpan}" Style="{StaticResource WindowFooterButtonStyle}" Click="ModeSettingsButton_Click" ToolTip="CPU and GPU power tuning">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-processor-32.png" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Cpu}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
               <TextBlock Text="Tuning" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button AutomationProperties.AutomationId="BtnNavQuit" Style="{StaticResource WindowFooterButtonStyle}" Click="QuitButton_Click">
+          <Button AutomationProperties.AutomationId="BtnNavQuit" Grid.Column="2" Style="{StaticResource WindowFooterButtonStyle}" Click="QuitButton_Click">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <controls:ThemedIcon Source="pack://application:,,,/Resources/icons8-quit-32.png" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Power}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
               <TextBlock Text="Quit" FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-        </UniformGrid>
+        </Grid>
       </Grid>
     </Grid>
   </Border>

@@ -14,9 +14,10 @@ public partial class MainViewModel
     public IReadOnlyList<string> GameModeNames => ProfileManager.SourceProfileNames;
     public IReadOnlyList<string> GameCpuBoostNames => CpuBoostModeNames.Select(LocalizationService.Translate).ToArray();
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FooterBottomRowColumns))]
+    [NotifyPropertyChangedFor(nameof(FooterTuningColumnSpan))]
     private bool _isGameModeEnabled;
-    public int FooterBottomRowColumns => IsGameModeEnabled ? 3 : 2;
+    /// <summary>Footer bottom row keeps the top row's three columns; Tuning fills the Games slot when hidden.</summary>
+    public int FooterTuningColumnSpan => IsGameModeEnabled ? 1 : 2;
     [ObservableProperty] private bool _showGamePerformanceModeControl = true;
     [ObservableProperty] private bool _showGameCpuBoostControl = true;
     [ObservableProperty] private bool _showGameCpuPowerLimitControl = true;
