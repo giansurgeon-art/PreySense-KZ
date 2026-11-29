@@ -43,6 +43,9 @@ jobs:
         id: notes
         shell: pwsh
         run: |
+          # actions/checkout stores the pushed tag as a plain ref to the commit, which drops the
+          # annotated tag's message. Fetch the real tag object before reading its notes.
+          git fetch --force origin "refs/tags/${{ github.ref_name }}:refs/tags/${{ github.ref_name }}"
           $message = git tag -l --format="%(contents)" "${{ github.ref_name }}"
           if ([string]::IsNullOrWhiteSpace($message)) {
             $message = git log -1 --format="%b"
