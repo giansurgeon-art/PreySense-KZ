@@ -1,12 +1,8 @@
-# <img src="PreySense.Frontend/appicon.svg" alt="PreySense logo" width="42" height="42" align="left"> PreySense
+# <img src="pics/preysense-logo.png" width="42" height="42" align="absmiddle" alt=""> PreySense
 
-PreySense is a lightweight Windows control suite for Acer Predator laptops. It replaces Predator Sense with a faster UI, deeper hardware control, and a bundled kernel driver for CPU/GPU power tuning.
+Personal fork of [PreySense](https://github.com/hammadzaigham/PreySense) for the **Acer Predator Helios Neo 16 (PHN16-73)**.
 
-Verified on **Acer Predator Helios Neo 16S (`PHN16S-71`)**. Other Predator models may work.
-
-<p align="center">
-  <img src="pics/Dashboard-v2.png" alt="PreySense dashboard" width="440">
-</p>
+<p align="center"><img src="pics/phn16-73-dashboard.png" width="500" alt="Dashboard showing Balanced performance, automatic GPU switching, and the built-in display"></p>
 
 ## Features
 
@@ -23,13 +19,14 @@ Per-mode CPU and GPU power through the bundled **PreySenseDriver**:
 
 ### GPU and display
 - GPU modes: Auto, Optimus, Advanced Optimus, and dGPU Only
-- Refresh rate control, Auto refresh rate to 60Hz on battery.
+- The dashboard shows the selected GPU mode and the GPU driving the display.
+- Per-display refresh rate selection defaults to the built-in panel. An optional battery setting switches it to 60 Hz.
 
 ### Fans
 Per-mode Auto, Max, or Custom EC-style stages for Eco, Quiet, Balanced, Performance, and Turbo. CPU/GPU graphs set separate temps and boost percentages; both fans can run synchronized at the higher request, with 3°C cooldown hysteresis. Fans keep running while the app is in the tray.
 
 ### Lighting
-Automatically detected RGB devices, including supported per-key keyboards, four-zone keyboards, light bars, logos, and mode/turbo keys. The themed keyboard editor supports click, Ctrl-click, Shift-click, and drag selection; color changes apply automatically. Existing four-zone effects and logo sync remain available. See [lighting support](docs/lighting_devices.md) for compatibility and verification limits.
+The PHN16-73 keyboard backlight timeout is adjustable in 10-second steps up to two minutes. Automatically detected RGB devices, including supported per-key keyboards, four-zone keyboards, light bars, logos, and mode/turbo keys. The themed keyboard editor supports click, Ctrl-click, Shift-click, and drag selection; color changes apply automatically. Existing four-zone effects and logo sync remain available. See [lighting support](docs/lighting_devices.md) for compatibility and verification limits.
 
 ### Overlay
 Always-on-top telemetry with selectable CPU/GPU metrics, optional graphs, FPS, GPU Clock, CPU Active Clock, and CPU Effective Clock, and CPU VID when the driver can read it.
@@ -52,29 +49,24 @@ Settings → Theme offers Dark (near-black), Graphite (classic grey), Light, and
 
 ## Screenshots
 
-| Lighting | Tuning |
-| :---: | :---: |
-| <img src="pics/Lighting.png" alt="Keyboard and logo lighting" width="420"> | <img src="pics/Power-Limits.png" alt="CPU and GPU power tuning" width="420"> |
-
-| Settings | Overlay editor |
-| :---: | :---: |
-| <img src="pics/Platform-Settings.png" alt="Platform settings" width="420"> | <img src="pics/Metrics.png" alt="Overlay metrics configuration" width="420"> |
-
-<p align="center">
-  <img src="pics/Overlay.png" alt="Hardware telemetry overlay" width="550">
-</p>
+<table>
+<tr><th>Lighting</th><th>Fans</th></tr>
+<tr><td valign="top"><img src="pics/phn16-73-lighting.png" width="390" alt="Keyboard zones, backlight timeout, and color picker"></td><td valign="top"><img src="pics/phn16-73-fans.png" width="390" alt="Custom CPU fan curve for the Balanced profile"></td></tr>
+<tr><th>Tuning</th><th>Overlay</th></tr>
+<tr><td valign="top"><img src="pics/phn16-73-tuning.png" width="390" alt="CPU and GPU tuning controls for Balanced mode"></td><td valign="top"><img src="pics/phn16-73-overlay.png" width="390" alt="Overlay appearance settings and telemetry metric slots"></td></tr>
+</table>
 
 ## Requirements
 
 - Windows 10 or 11 x64
-- Acer Predator laptop
+- Acer Predator Helios Neo 16 (PHN16-73) is the target for this fork
 - [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0)
 - Administrator privileges
 
 ## Install
 
 1. Uninstall any previous PreySense version (required when upgrading from v2).
-2. Download the latest `PreySense.exe` from [Releases](https://github.com/hammadzaigham/PreySense/releases).
+2. Build this fork using the instructions below and copy `dist\PreySense.exe` to a permanent folder.
 3. Run as administrator. Close official Predator Sense if it is running.
 4. Closing the window hides to the tray; use **Quit** to exit.
 
