@@ -13,8 +13,9 @@ namespace PreySense.Frontend.Services
     {
         public static string CurrentVersion => typeof(UpdateCheckService).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
         public static string DisplayVersion => "v" + CurrentVersion;
-        private const string LatestReleaseApi = "https://api.github.com/repos/hammadzaigham/PreySense/releases/latest";
-        private const string ReleasesUrl = "https://github.com/hammadzaigham/PreySense/releases";
+        private const string ReleaseRepository = "kaiizu/PreySense";
+        private const string LatestReleaseApi = $"https://api.github.com/repos/{ReleaseRepository}/releases/latest";
+        private const string ReleasesUrl = $"https://github.com/{ReleaseRepository}/releases";
         private static readonly HttpClient SharedClient = CreateClient();
 
         private static HttpClient CreateClient()
