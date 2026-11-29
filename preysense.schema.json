@@ -66,9 +66,9 @@
         },
         "Theme": {
           "type": ["string", "null"],
-          "enum": ["Dark", "Light", "Glass", "Graphite", null],
+          "enum": ["Dark", "Light", "Glass", "Amoled", "Nord", "TokyoNight", "Cyberpunk", "Dracula", "Catppuccin", null],
           "title": "Theme",
-          "description": "Dark is near-black; Graphite is the classic grey dark palette; Glass uses Windows 11 Desktop Acrylic with translucent controls. Defaults to Dark when null."
+          "description": "Glass uses Windows 11 Desktop Acrylic with translucent controls; Amoled is true black; Nord, TokyoNight, Cyberpunk, Dracula and Catppuccin are dark palettes with their own accent. Defaults to Dark when null; the removed Graphite theme loads as Dark."
         },
         "HardwareTuningEnabled": {
           "type": "boolean",

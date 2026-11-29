@@ -5,14 +5,15 @@ namespace PreySense.Frontend.ViewModels;
 
 public partial class MainViewModel
 {
+    /// <summary>Index into <see cref="ThemeManager.Choices"/> (the Settings dropdown order), not the enum value.</summary>
     [ObservableProperty]
     private int _selectedThemeIndex;
 
     partial void OnSelectedThemeIndexChanged(int value)
     {
-        if (!System.Enum.IsDefined((PreySense.Core.Configuration.ApplicationTheme)value)) return;
-        var theme = (PreySense.Core.Configuration.ApplicationTheme)value;
+        if (value < 0 || value >= ThemeManager.Choices.Count) return;
+        var (theme, name) = ThemeManager.Choices[value];
         ThemeManager.Apply(theme);
-        DiagnosticMessage = "Theme: " + LocalizationService.Translate(theme.ToString());
+        DiagnosticMessage = "Theme: " + LocalizationService.Translate(name);
     }
 }

@@ -88,8 +88,12 @@ namespace PreySense.Core.Configuration
     }
 
     [JsonConverter(typeof(JsonStringEnumConverter<ApplicationTheme>))]
-    /// <summary>Dark is near-black (AMOLED); Graphite is the classic grey dark palette of PreySense 2.x–3.0.6.</summary>
-    public enum ApplicationTheme { Dark, Light, Glass, Graphite }
+    /// <summary>
+    /// Saved by name in <c>General.Theme</c>. Dark, Light and Glass are the originals; the rest are dark palettes.
+    /// <c>Graphite</c> was removed; it stays here only so settings that still name it load (as Dark).
+    /// The Settings dropdown order is defined separately (ThemeManager.Choices), never by these values.
+    /// </summary>
+    public enum ApplicationTheme { Dark, Light, Glass, Graphite, Amoled, Nord, TokyoNight, Cyberpunk, Dracula, Catppuccin }
 
     public sealed class GeneralConfig
     {

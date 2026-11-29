@@ -61,8 +61,8 @@ public class SettingsWindowInitializationTests
                     Assert.AreEqual("Disabled", slider.ValueText);
                     Assert.AreEqual(150d, ((SettingDropdownRow)window.FindName("LanguageSelector")).DropdownWidth);
                     var themes = (SettingDropdownRow)window.FindName("ThemeSelector");
-                    Assert.AreEqual(110d, themes.DropdownWidth);
-                    CollectionAssert.AreEqual(new[] { "Dark", "Light", "Glass", "Graphite" }, themes.Items
+                    Assert.AreEqual(140d, themes.DropdownWidth);
+                    CollectionAssert.AreEqual(new[] { "Dark", "AMOLED", "Light", "Glass", "Nord", "Tokyo Night", "Dracula", "Catppuccin", "Cyberpunk" }, themes.Items
                         .Cast<System.Windows.Controls.ComboBoxItem>().Select(item => (string)item.Content).ToArray());
                     var metrics = new MetricsWindow();
                     try

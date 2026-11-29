@@ -130,7 +130,7 @@ namespace PreySense.Frontend.ViewModels
             _hw = hw;
             _lightingWorker = new(ApplyLightingRequest,
                 MergeLightingRequests);
-            _selectedThemeIndex = (int)ThemeManager.LoadAndApply();
+            _selectedThemeIndex = ThemeManager.ChoiceIndex(ThemeManager.LoadAndApply());
             AttachSessionLifecycleHooks();
 
             _dispatcher = Dispatcher.CurrentDispatcher;

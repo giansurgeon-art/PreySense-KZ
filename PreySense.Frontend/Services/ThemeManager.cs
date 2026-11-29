@@ -12,33 +12,125 @@ public static class ThemeManager
     public static bool IsLightTheme => CurrentTheme == ApplicationTheme.Light;
     public static bool IsGlassTheme => CurrentTheme == ApplicationTheme.Glass && IsGlassSupported;
     public static bool IsGlassSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
-    public static bool IsGraphiteTheme => CurrentTheme == ApplicationTheme.Graphite;
+    /// <summary>Settings dropdown order and display names (proper nouns, not translated).</summary>
+    public static IReadOnlyList<(ApplicationTheme Theme, string Name)> Choices { get; } =
+    [
+        (ApplicationTheme.Dark, "Dark"),
+        (ApplicationTheme.Amoled, "AMOLED"),
+        (ApplicationTheme.Light, "Light"),
+        (ApplicationTheme.Glass, "Glass"),
+        (ApplicationTheme.Nord, "Nord"),
+        (ApplicationTheme.TokyoNight, "Tokyo Night"),
+        (ApplicationTheme.Dracula, "Dracula"),
+        (ApplicationTheme.Catppuccin, "Catppuccin"),
+        (ApplicationTheme.Cyberpunk, "Cyberpunk"),
+    ];
+
+    public static int ChoiceIndex(ApplicationTheme theme)
+    {
+        theme = Normalize(theme);
+        for (int i = 0; i < Choices.Count; i++)
+            if (Choices[i].Theme == theme) return i;
+        return 0;
+    }
+
+    /// <summary>Removed themes map to their replacement so old settings keep loading.</summary>
+    public static ApplicationTheme Normalize(ApplicationTheme theme) =>
+        theme == ApplicationTheme.Graphite || !Enum.IsDefined(theme) ? ApplicationTheme.Dark : theme;
 
     /// <summary>
-    /// Graphite: the grey dark palette PreySense used before 3.0.7 (#1C1C1C window, #2E2E2E tiles), with
-    /// today's accent. Everything not listed here falls back to the Dark palette.
+    /// Dark-family palettes: overrides on top of the Dark palette. "AccentColor" drives selection outlines,
+    /// focus rings and the subtle accent tint. "TextOnAccentColor" is drawn on active switches and the close button's red hover (not on the accent), so it stays light in every dark palette.
     /// </summary>
-    private static readonly IReadOnlyDictionary<string, Color> GraphitePalette = new Dictionary<string, Color>
-    {
-        ["WindowBgColor"] = Parse("#1C1C1C"),
-        ["CardBgColor"] = Parse("#1C1C1C"),
-        ["ToastSurfaceColor"] = Parse("#242424"),
-        ["ButtonMainColor"] = Parse("#2E2E2E"),
-        ["ButtonSecondColor"] = Parse("#242424"),
-        ["ButtonHoverColor"] = Parse("#383838"),
-        ["BorderMainColor"] = Parse("#373737"),
-        ["BorderSecondColor"] = Parse("#2A2A2A"),
-        ["ControlTrackColor"] = Parse("#282B32"),
-        ["DisabledControlColor"] = Parse("#3A3A3A"),
-        ["ControlTrackFillColor"] = Parse("#4A5260"),
-        ["ControlSelectedColor"] = Parse("#333333"),
-        ["ControlActiveColor"] = Parse("#3A3A3A"),
-        ["TextMutedColor"] = Parse("#8A8A8A")
-    };
+    private static readonly IReadOnlyDictionary<ApplicationTheme, IReadOnlyDictionary<string, Color>> DarkVariants =
+        new Dictionary<ApplicationTheme, IReadOnlyDictionary<string, Color>>
+        {
+            // True black for OLED panels; the near-black PreySense palette from 3.0.7–3.1.4.
+            [ApplicationTheme.Amoled] = Variant(
+                ("WindowBgColor", "#000000"), ("CardBgColor", "#000000"), ("ToastSurfaceColor", "#0A0A0A"),
+                ("ButtonMainColor", "#121212"), ("ButtonSecondColor", "#0A0A0A"), ("ButtonHoverColor", "#1E1E1E"),
+                ("BorderMainColor", "#2A2A2A"), ("BorderSecondColor", "#1F1F1F"),
+                ("ControlTrackColor", "#121212"), ("DisabledControlColor", "#262626"), ("ControlTrackFillColor", "#3A3A3A"),
+                ("ControlSelectedColor", "#161616"), ("ControlActiveColor", "#1A1A1A")),
+            // nordtheme.com: Polar Night surfaces, Snow Storm text, Frost accent.
+            [ApplicationTheme.Nord] = Variant(
+                ("WindowBgColor", "#2E3440"), ("CardBgColor", "#2E3440"), ("ToastSurfaceColor", "#3B4252"),
+                ("ButtonMainColor", "#3B4252"), ("ButtonSecondColor", "#353C4A"), ("ButtonHoverColor", "#434C5E"),
+                ("BorderMainColor", "#4C566A"), ("BorderSecondColor", "#434C5E"),
+                ("ControlTrackColor", "#3B4252"), ("DisabledControlColor", "#4C566A"), ("ControlTrackFillColor", "#5E81AC"),
+                ("ControlSelectedColor", "#434C5E"), ("ControlActiveColor", "#3B4252"),
+                ("TextPrimaryColor", "#ECEFF4"), ("TextSecondaryColor", "#D8DEE9"), ("TextMutedColor", "#97A3B9"),
+                ("IconForegroundColor", "#ECEFF4"), ("PlaceholderTextColor", "#97A3B9"),
+                ("AccentColor", "#88C0D0")),
+            // Tokyo Night (storm/night): navy surfaces, blue accent.
+            [ApplicationTheme.TokyoNight] = Variant(
+                ("WindowBgColor", "#1A1B26"), ("CardBgColor", "#1A1B26"), ("ToastSurfaceColor", "#16161E"),
+                ("ButtonMainColor", "#24283B"), ("ButtonSecondColor", "#1F2335"), ("ButtonHoverColor", "#292E42"),
+                ("BorderMainColor", "#3B4261"), ("BorderSecondColor", "#292E42"),
+                ("ControlTrackColor", "#24283B"), ("DisabledControlColor", "#3B4261"), ("ControlTrackFillColor", "#3D59A1"),
+                ("ControlSelectedColor", "#292E42"), ("ControlActiveColor", "#1F2335"),
+                ("TextPrimaryColor", "#C0CAF5"), ("TextSecondaryColor", "#A9B1D6"), ("TextMutedColor", "#7A82A9"),
+                ("IconForegroundColor", "#C0CAF5"), ("PlaceholderTextColor", "#7A82A9"),
+                ("AccentColor", "#7AA2F7")),
+            // draculatheme.com
+            [ApplicationTheme.Dracula] = Variant(
+                ("WindowBgColor", "#282A36"), ("CardBgColor", "#282A36"), ("ToastSurfaceColor", "#21222C"),
+                ("ButtonMainColor", "#343746"), ("ButtonSecondColor", "#2E303E"), ("ButtonHoverColor", "#44475A"),
+                ("BorderMainColor", "#44475A"), ("BorderSecondColor", "#343746"),
+                ("ControlTrackColor", "#343746"), ("DisabledControlColor", "#44475A"), ("ControlTrackFillColor", "#6272A4"),
+                ("ControlSelectedColor", "#3B3E4F"), ("ControlActiveColor", "#2E303E"),
+                ("TextPrimaryColor", "#F8F8F2"), ("TextSecondaryColor", "#E2E2DC"), ("TextMutedColor", "#8C96C0"),
+                ("IconForegroundColor", "#F8F8F2"), ("PlaceholderTextColor", "#8C96C0"),
+                ("AccentColor", "#BD93F9")),
+            // catppuccin.com Mocha: base/mantle surfaces, mauve accent.
+            [ApplicationTheme.Catppuccin] = Variant(
+                ("WindowBgColor", "#1E1E2E"), ("CardBgColor", "#1E1E2E"), ("ToastSurfaceColor", "#181825"),
+                ("ButtonMainColor", "#313244"), ("ButtonSecondColor", "#252536"), ("ButtonHoverColor", "#45475A"),
+                ("BorderMainColor", "#45475A"), ("BorderSecondColor", "#313244"),
+                ("ControlTrackColor", "#313244"), ("DisabledControlColor", "#45475A"), ("ControlTrackFillColor", "#585B70"),
+                ("ControlSelectedColor", "#3A3B50"), ("ControlActiveColor", "#2A2B3C"),
+                ("TextPrimaryColor", "#CDD6F4"), ("TextSecondaryColor", "#BAC2DE"), ("TextMutedColor", "#9399B2"),
+                ("IconForegroundColor", "#CDD6F4"), ("PlaceholderTextColor", "#7F849C"),
+                ("AccentColor", "#CBA6F7")),
+            // Neon on near-black: yellow accent, cyan icons, magenta-violet surfaces.
+            [ApplicationTheme.Cyberpunk] = Variant(
+                ("WindowBgColor", "#0A0A12"), ("CardBgColor", "#0A0A12"), ("ToastSurfaceColor", "#0F0F1A"),
+                ("ButtonMainColor", "#16141F"), ("ButtonSecondColor", "#100F18"), ("ButtonHoverColor", "#231F35"),
+                ("BorderMainColor", "#3A2F5B"), ("BorderSecondColor", "#24203A"),
+                ("ControlTrackColor", "#16141F"), ("DisabledControlColor", "#2A2640"), ("ControlTrackFillColor", "#FF2A6D"),
+                ("ControlSelectedColor", "#1E1A2E"), ("ControlActiveColor", "#181624"),
+                ("TextPrimaryColor", "#ECEAF4"), ("TextSecondaryColor", "#B8B3CC"), ("TextMutedColor", "#837D9F"),
+                ("IconForegroundColor", "#05D9E8"), ("PlaceholderTextColor", "#837D9F"),
+                ("AccentColor", "#FCEE0A")),
+        };
 
-    /// <summary>The dark-family value for a palette key: Graphite overrides, otherwise Dark.</summary>
-    private static Color DarkColor(string key) =>
-        IsGraphiteTheme && GraphitePalette.TryGetValue(key, out var graphite) ? graphite : Palette[key].Dark;
+    private static IReadOnlyDictionary<string, Color> Variant(params (string Key, string Hex)[] colors)
+    {
+        var map = new Dictionary<string, Color>(StringComparer.Ordinal);
+        foreach (var (key, hex) in colors) map[key] = Parse(hex);
+        return map;
+    }
+
+    /// <summary>The dark-family value for a palette key: the active variant's override, otherwise Dark.</summary>
+    private static Color DarkColor(string key) => DarkColor(CurrentTheme, key);
+
+    /// <summary>A dark-family theme's colour for a palette token, without applying the theme (tests, previews).</summary>
+    internal static Color DarkColor(ApplicationTheme theme, string key)
+    {
+        if (DarkVariants.TryGetValue(theme, out var variant))
+        {
+            if (variant.TryGetValue(key, out var color)) return color;
+            // Accent-driven tokens follow the variant's accent.
+            if (key is "ControlSelectedBorderColor" or "ControlFocusedBorderColor" && variant.TryGetValue("AccentColor", out var accent))
+                return accent;
+            if (key == "AccentSubtleColor" && variant.TryGetValue("AccentColor", out var subtle))
+                return Color.FromArgb(0x20, subtle.R, subtle.G, subtle.B);
+        }
+        return Palette[key].Dark;
+    }
+
+    /// <summary>Accent of the current theme (Glass and Light use the Predator cyan).</summary>
+    public static Color Accent => IsLightTheme || IsGlassTheme ? Palette["AccentColor"].Dark : DarkColor("AccentColor");
 
     /// <summary>Solid window surface of the current theme (used before WPF paints, e.g. DWM composition).</summary>
     public static Color WindowBackground => IsLightTheme ? Palette["WindowBgColor"].Light : DarkColor("WindowBgColor");
@@ -75,6 +167,8 @@ public static class ThemeManager
             ["TextSecondaryColor"] = (Parse("#A8A8A8"), Parse("#535B66")),
             ["TextMutedColor"] = (Parse("#787878"), Parse("#747E8A")),
             ["TextOnAccentColor"] = (Parse("#FFFFFF"), Parse("#17191C")),
+            ["AccentColor"] = (Parse("#00AEC7"), Parse("#00AEC7")),
+            ["AccentSubtleColor"] = (Parse("#2000AEC7"), Parse("#2000AEC7")),
             ["ControlTrackColor"] = (Parse("#141414"), Parse("#DDE1E6")),
             ["DisabledControlColor"] = (Parse("#2A2A2A"), Parse("#C5CAD1")),
             ["ControlTrackFillColor"] = (Parse("#3A3A3A"), Parse("#98A3B0")),
@@ -105,7 +199,7 @@ public static class ThemeManager
     }
 
     public static ApplicationTheme ResolveTheme(GeneralConfig general) =>
-        general.Theme ?? ApplicationTheme.Dark;
+        Normalize(general.Theme ?? ApplicationTheme.Dark);
 
     public static void Apply(bool isLight, bool persist = true) =>
         Apply(isLight ? ApplicationTheme.Light : ApplicationTheme.Dark, persist);
@@ -113,6 +207,7 @@ public static class ThemeManager
     public static void Apply(ApplicationTheme theme, bool persist = true)
     {
         if (!Enum.IsDefined(theme)) throw new ArgumentOutOfRangeException(nameof(theme));
+        theme = Normalize(theme);
         CurrentTheme = theme;
         bool isLight = IsLightTheme;
         bool glass = IsGlassTheme;
@@ -160,8 +255,8 @@ public static class ThemeManager
                 SetBrush("SelectedTileGradientBrush", Parse("#3514151C"));
                 SetBrush("ControlActiveBrush", Parse("#3514151C"));
                 SetBrush("ControlSelectedBrush", Parse("#3514151C"));
-                SetBrush("ControlSelectedBorderBrush", Parse("#00AEC7"));
-                SetBrush("ControlFocusedBorderBrush", Parse("#00AEC7"));
+                SetBrush("ControlSelectedBorderBrush", Accent);
+                SetBrush("ControlFocusedBorderBrush", Accent);
                 SetBrush("ControlThumbBrush", Parse("#C05C6576"));
                 SetBrush("ControlThumbHoverBrush", Parse("#E0758197"));
                 SetBrush("ControlThumbPressedBrush", Parse("#FF8B97AF"));
