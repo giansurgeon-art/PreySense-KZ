@@ -15,7 +15,8 @@ Product overview: [root README](../README.md).
 | [Display and color](display_and_color.md) | Refresh rate and auto-on-battery |
 | [LCD Overdrive](lcd_overdrive.md) | Panel overdrive capability and firmware readback |
 | [Streaming control](streaming-control.md) | Native RubyLight preview integration |
-| [v3.1.4](releases/v3.1.4.md) | Latest release notes |
+| [v3.1.5](releases/v3.1.5.md) | Latest release notes (PHN16-73 fork) |
+| [v3.1.4](releases/v3.1.4.md) | Upstream v3.1.4 release notes |
 | [v3.1.1](releases/v3.1.1.md) · [v3.1.0](releases/v3.1.0.md) · [v3.0.8](releases/v3.0.8.md) · [v3.0.7](releases/v3.0.7.md) · [v3.0.6](releases/v3.0.6.md) · [v3.0.5](releases/v3.0.5.md) · [v3.0.4](releases/v3.0.4.md) · [v3.0.3](releases/v3.0.3.md) · [v3.0.2](releases/v3.0.2.md) · [v3.0.1](releases/v3.0.1.md) · [v3.0.0](releases/v3.0.0.md) | Release notes |
 
 Helper scripts used by Settings live in [`scripts/`](scripts/).
