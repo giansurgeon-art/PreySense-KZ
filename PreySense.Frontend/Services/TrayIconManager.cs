@@ -37,8 +37,6 @@ namespace PreySense.Frontend.Services
         private const uint CMD_OPEN = 2001;
         private const uint CMD_QUIT = 2002;
 
-        private const int IMAGE_ICON = 1;
-        private const uint LR_LOADFROMFILE = 0x00000010;
         private const int IDI_APPLICATION = 32512;
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -114,8 +112,8 @@ namespace PreySense.Frontend.Services
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         private static extern bool Shell_NotifyIcon(int dwMessage, ref NOTIFYICONDATA lpData);
 
-        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-        private static extern IntPtr LoadImage(IntPtr hinst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
+        [DllImport("user32.dll", ExactSpelling = true)]
+        private static extern IntPtr CreateIconFromResourceEx(byte[] data, uint size, bool icon, uint version, int width, int height, uint flags);
 
         [DllImport("shell32.dll", CharSet = CharSet.Auto)]
         private static extern uint ExtractIconEx(string szFileName, int nIconIndex, IntPtr phiconLarge, out IntPtr phiconSmall, uint nIcons);
@@ -212,7 +210,7 @@ namespace PreySense.Frontend.Services
 
         private void InitTrayIcon()
         {
-            _hIcon = LoadAppIcon(out _ownsIcon);
+            _hIcon = LoadTrayIcon(out _ownsIcon);
 
             _nid = new NOTIFYICONDATA
             {
@@ -233,14 +231,16 @@ namespace PreySense.Frontend.Services
             }
         }
 
-        private static IntPtr LoadAppIcon(out bool ownsIcon)
+        private static IntPtr LoadTrayIcon(out bool ownsIcon)
         {
             try
             {
-                string iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appicon.ico");
-                if (File.Exists(iconPath))
+                using var stream = typeof(TrayIconManager).Assembly.GetManifestResourceStream("PreySense.TrayIcon.png");
+                if (stream != null)
                 {
-                    IntPtr h = LoadImage(IntPtr.Zero, iconPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
+                    byte[] data = new byte[checked((int)stream.Length)];
+                    stream.ReadExactly(data);
+                    IntPtr h = CreateIconFromResourceEx(data, (uint)data.Length, true, 0x30000, 16, 16, 0);
                     if (h != IntPtr.Zero)
                     {
                         ownsIcon = true;

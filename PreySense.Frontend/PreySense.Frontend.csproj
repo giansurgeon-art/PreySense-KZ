@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <Resource Include="appicon.ico" />
+    <Resource Include="tray.png" />
+    <EmbeddedResource Include="tray.png" LogicalName="PreySense.TrayIcon.png" />
     <Resource Include="Fonts\PreySenseSymbols.ttf" />
   </ItemGroup>
 
