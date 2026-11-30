@@ -52,6 +52,7 @@ namespace PreySense.Frontend.ViewModels
 
         private readonly object _displaySettingsDebounceLock = new();
         private CancellationTokenSource? _displaySettingsDebounceCts;
+        private static readonly int[] DisplayFollowUpDelaysMs = [5000, 10000];
 
 
         public bool Is240HzActive => CurrentRefreshRate == 240;
@@ -194,6 +195,15 @@ namespace PreySense.Frontend.ViewModels
                         await Task.Delay(300, token).ConfigureAwait(false);
                         if (token.IsCancellationRequested || _disposed) return;
                         await RefreshDisplayAndDdsStateAsync().ConfigureAwait(false);
+                        // The NVIDIA driver can change the GPU mode on its own several seconds after a
+                        // display change (it leaves Automatic once an external monitor on the dGPU is up),
+                        // so read it again rather than keep showing the earlier state.
+                        foreach (int delayMs in DisplayFollowUpDelaysMs)
+                        {
+                            await Task.Delay(delayMs, token).ConfigureAwait(false);
+                            if (token.IsCancellationRequested || _disposed) return;
+                            await RefreshDisplayAndDdsStateAsync().ConfigureAwait(false);
+                        }
                     }
                     catch (OperationCanceledException) { }
                 });
