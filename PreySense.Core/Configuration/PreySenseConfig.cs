@@ -108,6 +108,9 @@ namespace PreySense.Core.Configuration
 
         public string? SkippedUpdateVersion { get; set; }
 
+        /// <summary>Look for a newer release once when PreySense starts.</summary>
+        public bool CheckForUpdatesAtStartup { get; set; } = true;
+
         public GeneralConfig Clone() => (GeneralConfig)MemberwiseClone();
     }
 

@@ -129,6 +129,22 @@
                                                          DropdownWidth="160"/>
                         </StackPanel>
                     </Border>
+
+                    <Separator/>
+
+                    <Border Style="{StaticResource OriginalSectionPanelStyle}" CornerRadius="4" Margin="0">
+                        <StackPanel>
+                            <Grid Style="{StaticResource OriginalSectionTitlePanelStyle}">
+                                <TextBlock Text="Updates" Style="{StaticResource OriginalSectionTitleStyle}"/>
+                            </Grid>
+                            <controls:SettingSwitchRow x:Name="SwitchCheckUpdatesAtStartup"
+                                                       Title="Check for Updates at Startup"
+                                                       ToggleButton.Checked="CheckUpdatesAtStartup_Changed"
+                                                       ToggleButton.Unchecked="CheckUpdatesAtStartup_Changed"/>
+                            <controls:SettingActionRow x:Name="RowCheckForUpdates" Title="Check for Updates" ActionText="Check"
+                                Click="BtnCheckForUpdates_Click"/>
+                        </StackPanel>
+                    </Border>
                     
                 </StackPanel>
             </ScrollViewer>

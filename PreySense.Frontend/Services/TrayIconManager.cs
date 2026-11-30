@@ -35,6 +35,7 @@ namespace PreySense.Frontend.Services
 
         private const uint CMD_OPEN = 2001;
         private const uint CMD_QUIT = 2002;
+        private const uint CMD_CHECK_UPDATES = 2003;
 
         private const int IDI_APPLICATION = 32512;
 
@@ -188,6 +189,7 @@ namespace PreySense.Frontend.Services
         private readonly IntPtr _hWnd;
         private readonly Action _onOpen;
         private readonly Action _onQuit;
+        private readonly Action? _onCheckForUpdates;
         private readonly uint _taskbarCreatedMsg;
         private NOTIFYICONDATA _nid;
         private IntPtr _hIcon = IntPtr.Zero;
@@ -195,11 +197,12 @@ namespace PreySense.Frontend.Services
         private bool _isCreated = false;
         private bool _disposed = false;
 
-        public TrayIconManager(IntPtr hWnd, Action onOpen, Action onQuit)
+        public TrayIconManager(IntPtr hWnd, Action onOpen, Action onQuit, Action? onCheckForUpdates = null)
         {
             _hWnd = hWnd;
             _onOpen = onOpen;
             _onQuit = onQuit;
+            _onCheckForUpdates = onCheckForUpdates;
             _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
 
             ApplyMenuTheme(ThemeManager.IsLightTheme);
@@ -353,6 +356,8 @@ namespace PreySense.Frontend.Services
 
             AppendMenu(hMenu, MF_STRING, CMD_OPEN, "PreySense");
             AppendMenu(hMenu, MF_SEPARATOR, 0, string.Empty);
+            if (_onCheckForUpdates != null)
+                AppendMenu(hMenu, MF_STRING, CMD_CHECK_UPDATES, LocalizationService.Translate("Check for Updates"));
             AppendMenu(hMenu, MF_STRING, CMD_QUIT, LocalizationService.Translate("Quit"));
 
             IntPtr menuBitmap = _hIcon != IntPtr.Zero ? CreateAlphaMenuBitmap(_hIcon) : IntPtr.Zero;
@@ -375,6 +380,10 @@ namespace PreySense.Frontend.Services
             if (cmd == CMD_OPEN)
             {
                 _onOpen?.Invoke();
+            }
+            else if (cmd == CMD_CHECK_UPDATES)
+            {
+                _onCheckForUpdates?.Invoke();
             }
             else if (cmd == CMD_QUIT)
             {
