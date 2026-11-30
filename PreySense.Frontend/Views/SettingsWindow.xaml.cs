@@ -26,8 +26,27 @@ namespace PreySense.Frontend.Views
             };
             UpdateUsbChargingLabel();
             LanguageSelector.SelectedIndex = Services.LocalizationService.LanguageIndex;
+            _loadingUpdatePreference = true;
+            SwitchCheckUpdatesAtStartup.IsChecked = Core.Configuration.ConfigurationService.Instance.GetCurrent().General.CheckForUpdatesAtStartup;
+            _loadingUpdatePreference = false;
             MaxHeight = SystemParameters.WorkArea.Height - 40;
             SettingsScroll.MaxHeight = Math.Max(240, MaxHeight - 56);
+        }
+
+        private bool _loadingUpdatePreference;
+
+        private void CheckUpdatesAtStartup_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_loadingUpdatePreference) return;
+            bool enabled = SwitchCheckUpdatesAtStartup.IsChecked == true;
+            Core.Configuration.ConfigurationService.Instance.Update(config => config.General.CheckForUpdatesAtStartup = enabled);
+        }
+
+        private async void BtnCheckForUpdates_Click(object sender, RoutedEventArgs e)
+        {
+            RowCheckForUpdates.IsEnabled = false;
+            try { await Services.UpdateCheckService.CheckForUpdatesManuallyAsync(this); }
+            finally { RowCheckForUpdates.IsEnabled = true; }
         }
 
         private void BtnOpenTuningSettings_Click(object sender, RoutedEventArgs e)

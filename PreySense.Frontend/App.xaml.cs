@@ -81,6 +81,9 @@ namespace PreySense.Frontend
                 if (MainWindow is MainWindow mainWindow) mainWindow.QueueAutoHide();
             };
 
+            // After a self-update, wait for the previous process to release the mutex and clean up its files.
+            Services.UpdateCheckService.CompletePendingUpdate(e.Args);
+
             // Single instance Mutex check
             _singleInstanceMutex = new Mutex(true, SingleInstanceMutexName, out bool createdNew);
             _ownsSingleInstanceMutex = createdNew;
@@ -153,7 +156,8 @@ namespace PreySense.Frontend
             viewModel.NotifyApplicationReady();
             Services.OverlayBridge.StartIfNeeded();
 
-            _ = Services.UpdateCheckService.CheckForUpdatesAsync();
+            if (PreySense.Core.Configuration.ConfigurationService.Instance.GetCurrent().General.CheckForUpdatesAtStartup)
+                _ = Services.UpdateCheckService.CheckForUpdatesAsync();
 
             if (startMinimized)
             {
@@ -188,6 +192,8 @@ namespace PreySense.Frontend
                 if (_ownsSingleInstanceMutex) _singleInstanceMutex?.ReleaseMutex();
                 _singleInstanceMutex?.Dispose();
             }
+
+            Services.UpdateCheckService.LaunchPendingRestart();
 
             base.OnExit(e);
         }

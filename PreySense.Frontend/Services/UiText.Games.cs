@@ -17,6 +17,7 @@ internal static partial class UiText
         French["LCD Overdrive"] = "Overdrive LCD";
         Turkish["LCD Overdrive"] = "LCD Overdrive";
         AddLightingSettings();
+        AddUpdateText();
         Add(Chinese, "游戏", "添加游戏", "移除", "电源配置", "选择游戏可执行文件");
         Add(Hindi, "गेम", "गेम जोड़ें", "हटाएँ", "पावर प्रोफ़ाइल", "गेम की निष्पादन योग्य फ़ाइल चुनें");
         Add(Spanish, "Juegos", "Añadir juego", "Eliminar", "Perfil de energía", "Seleccionar el ejecutable del juego");
