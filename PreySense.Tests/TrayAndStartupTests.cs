@@ -75,7 +75,7 @@ namespace PreySense.Tests
             using var tray = new TrayIconManager(
                 IntPtr.Zero,
                 onOpen: () => openCalled = true,
-                onQuit: static () => { }
+                buildMenu: static () => []
             );
 
             // Simulate double click message

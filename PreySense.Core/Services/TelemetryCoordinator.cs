@@ -11,7 +11,9 @@ public enum TelemetryDemand
     MainWindow = 1 << 0,
     Overlay = 1 << 1,
     FanController = 1 << 2,
-    FanWindow = 1 << 3
+    FanWindow = 1 << 3,
+    /// <summary>Brief demand while the pointer is over the tray icon, for its usage/temperature tooltip.</summary>
+    TrayTooltip = 1 << 4
 }
 
 public readonly record struct FrameTelemetry(double? FramesPerSecond, double? FrameTimeMilliseconds, int? ProcessId);
@@ -233,6 +235,7 @@ public static class TelemetryCoordinator
     public static event Action? Heartbeat;
     private static volatile bool _overlayActive;
     private static TelemetryMetrics _overlayMetrics;
+    public const TelemetryMetrics TrayTooltipMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
     public const TelemetryMetrics MainWindowMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuFanRpm | TelemetryMetrics.GpuFanRpm | TelemetryMetrics.DisplayAdapter;
 
     public static TelemetryMetrics RequestedMetrics
@@ -249,6 +252,8 @@ public static class TelemetryCoordinator
                     metrics |= TelemetryMetrics.Temperatures | TelemetryMetrics.CpuFanRpm | TelemetryMetrics.GpuFanRpm;
                 if (demand.HasFlag(TelemetryDemand.FanController))
                     metrics |= TelemetryMetrics.Temperatures;
+                if (demand.HasFlag(TelemetryDemand.TrayTooltip))
+                    metrics |= TrayTooltipMetrics;
                 return metrics;
             }
         }
@@ -316,7 +321,7 @@ public static class TelemetryCoordinator
     }
 
     public static bool HasActiveDemand => Volatile.Read(ref _demandMask) != 0 || _overlayActive;
-    public static bool HasUiDemand => _overlayActive || (Volatile.Read(ref _demandMask) & (int)(TelemetryDemand.MainWindow | TelemetryDemand.Overlay | TelemetryDemand.FanWindow)) != 0;
+    public static bool HasUiDemand => _overlayActive || (Volatile.Read(ref _demandMask) & (int)(TelemetryDemand.MainWindow | TelemetryDemand.Overlay | TelemetryDemand.FanWindow | TelemetryDemand.TrayTooltip)) != 0;
     public static bool HasFanOnlyDemand => HasActiveDemand && !HasUiDemand;
     public static TelemetryDemand ActiveDemand => (TelemetryDemand)Volatile.Read(ref _demandMask);
 

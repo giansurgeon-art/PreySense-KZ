@@ -1,25 +1,44 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Threading;
+using PreySense.Core.Services;
 
 namespace PreySense.Frontend.Services
 {
+    /// <summary>One tray menu entry: an action, a check/radio state, a submenu, or a separator.</summary>
+    public sealed record TrayMenuItem(
+        string Text,
+        Action? Invoke = null,
+        bool Checked = false,
+        bool Enabled = true,
+        bool Radio = false,
+        IReadOnlyList<TrayMenuItem>? Children = null,
+        bool IsSeparator = false)
+    {
+        public static TrayMenuItem Separator { get; } = new(string.Empty, IsSeparator: true);
+    }
+
     public sealed class TrayIconManager : IDisposable
     {
         private const int WM_USER = 0x0400;
         public const int WM_TRAY_CALLBACK = WM_USER + 2048;
 
         private const int NIM_ADD = 0x00000000;
+        private const int NIM_MODIFY = 0x00000001;
         private const int NIM_DELETE = 0x00000002;
         private const int NIM_SETVERSION = 0x00000004;
 
         private const int NIF_MESSAGE = 0x00000001;
         private const int NIF_ICON = 0x00000002;
         private const int NIF_TIP = 0x00000004;
+        private const int NIF_SHOWTIP = 0x00000080; // version 4 hides the standard tooltip without it
 
         private const int NOTIFYICON_VERSION_4 = 4;
 
+        private const int WM_MOUSEMOVE = 0x0200;
         private const int WM_LBUTTONUP = 0x0202;
         private const int WM_LBUTTONDBLCLK = 0x0203;
         private const int WM_RBUTTONUP = 0x0205;
@@ -28,16 +47,23 @@ namespace PreySense.Frontend.Services
         private const uint TPM_RETURNCMD = 0x0100;
         private const uint TPM_RIGHTBUTTON = 0x0002;
         private const uint MF_STRING = 0x00000000;
+        private const uint MF_GRAYED = 0x00000001;
+        private const uint MF_CHECKED = 0x00000008;
+        private const uint MF_POPUP = 0x00000010;
         private const uint MF_SEPARATOR = 0x00000800;
+        private const uint MIIM_FTYPE = 0x00000100;
         private const uint MIIM_BITMAP = 0x00000080;
+        private const uint MFT_RADIOCHECK = 0x00000200;
         private const uint DIB_RGB_COLORS = 0;
         private const uint DI_NORMAL = 0x0003;
 
         private const uint CMD_OPEN = 2001;
-        private const uint CMD_QUIT = 2002;
-        private const uint CMD_CHECK_UPDATES = 2003;
+        private const uint FirstItemCommand = 3000;
 
         private const int IDI_APPLICATION = 32512;
+
+        /// <summary>How long the tooltip keeps telemetry awake after the pointer last moved over the icon.</summary>
+        private static readonly TimeSpan HoverDemandDuration = TimeSpan.FromSeconds(6);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct NOTIFYICONDATA
@@ -130,8 +156,8 @@ namespace PreySense.Frontend.Services
         [DllImport("user32.dll")]
         private static extern IntPtr CreatePopupMenu();
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern bool AppendMenu(IntPtr hMenu, uint uFlags, uint uIDNewItem, string lpNewItem);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "AppendMenuW")]
+        private static extern bool AppendMenu(IntPtr hMenu, uint uFlags, UIntPtr uIDNewItem, string lpNewItem);
 
         [DllImport("user32.dll")]
         private static extern bool SetMenuItemInfo(IntPtr hMenu, uint item, bool fByPosition, ref MENUITEMINFO lpmii);
@@ -188,26 +214,31 @@ namespace PreySense.Frontend.Services
 
         private readonly IntPtr _hWnd;
         private readonly Action _onOpen;
-        private readonly Action _onQuit;
-        private readonly Action? _onCheckForUpdates;
+        private readonly Func<IReadOnlyList<TrayMenuItem>> _buildMenu;
         private readonly uint _taskbarCreatedMsg;
+        private readonly object _nidLock = new();
         private NOTIFYICONDATA _nid;
         private IntPtr _hIcon = IntPtr.Zero;
         private bool _ownsIcon = false;
         private bool _isCreated = false;
-        private bool _disposed = false;
+        private volatile bool _disposed = false;
 
-        public TrayIconManager(IntPtr hWnd, Action onOpen, Action onQuit, Action? onCheckForUpdates = null)
+        private readonly Timer _hoverTimer;
+        private int _hoverActive;
+
+        /// <param name="buildMenu">Entries shown below the "PreySense" header, built each time the menu opens.</param>
+        public TrayIconManager(IntPtr hWnd, Action onOpen, Func<IReadOnlyList<TrayMenuItem>> buildMenu)
         {
             _hWnd = hWnd;
             _onOpen = onOpen;
-            _onQuit = onQuit;
-            _onCheckForUpdates = onCheckForUpdates;
+            _buildMenu = buildMenu;
             _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
+            _hoverTimer = new Timer(_ => EndHover(), null, Timeout.Infinite, Timeout.Infinite);
 
             ApplyMenuTheme(ThemeManager.IsLightTheme);
 
             InitTrayIcon();
+            TelemetryCoordinator.SnapshotAvailable += OnSnapshotAvailable;
         }
 
         private void InitTrayIcon()
@@ -219,17 +250,25 @@ namespace PreySense.Frontend.Services
                 cbSize = Marshal.SizeOf<NOTIFYICONDATA>(),
                 hWnd = _hWnd,
                 uID = 1001,
-                uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
+                uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP,
                 uCallbackMessage = WM_TRAY_CALLBACK,
                 hIcon = _hIcon,
                 szTip = "PreySense"
             };
 
-            _isCreated = Shell_NotifyIcon(NIM_ADD, ref _nid);
-            if (_isCreated)
+            AddIcon();
+        }
+
+        private void AddIcon()
+        {
+            lock (_nidLock)
             {
-                _nid.uTimeoutOrVersion = NOTIFYICON_VERSION_4;
-                Shell_NotifyIcon(NIM_SETVERSION, ref _nid);
+                _isCreated = Shell_NotifyIcon(NIM_ADD, ref _nid);
+                if (_isCreated)
+                {
+                    _nid.uTimeoutOrVersion = NOTIFYICON_VERSION_4;
+                    Shell_NotifyIcon(NIM_SETVERSION, ref _nid);
+                }
             }
         }
 
@@ -277,12 +316,7 @@ namespace PreySense.Frontend.Services
 
             if (_taskbarCreatedMsg != 0 && msg == (int)_taskbarCreatedMsg)
             {
-                _isCreated = Shell_NotifyIcon(NIM_ADD, ref _nid);
-                if (_isCreated)
-                {
-                    _nid.uTimeoutOrVersion = NOTIFYICON_VERSION_4;
-                    Shell_NotifyIcon(NIM_SETVERSION, ref _nid);
-                }
+                AddIcon();
                 handled = true;
                 return IntPtr.Zero;
             }
@@ -300,10 +334,64 @@ namespace PreySense.Frontend.Services
                     ShowContextMenu(hwnd);
                     handled = true;
                 }
+                else if (evt == WM_MOUSEMOVE)
+                {
+                    BeginHover();
+                    handled = true;
+                }
             }
 
             return IntPtr.Zero;
         }
+
+        // ---- Tooltip: usage and temperatures, read only while the pointer is over the icon ----
+
+        private void BeginHover()
+        {
+            _hoverTimer.Change(HoverDemandDuration, Timeout.InfiniteTimeSpan);
+            if (Interlocked.Exchange(ref _hoverActive, 1) == 1) return;
+
+            // Show the last reading at once (if recent), then refresh as new readings arrive.
+            if (!TelemetryCoordinator.IsSnapshotExpired())
+                UpdateTooltip(FormatTooltip(TelemetryCoordinator.CurrentSnapshot));
+            TelemetryCoordinator.SetDemand(TelemetryDemand.TrayTooltip, true);
+        }
+
+        private void EndHover()
+        {
+            if (Interlocked.Exchange(ref _hoverActive, 0) == 0) return;
+            TelemetryCoordinator.SetDemand(TelemetryDemand.TrayTooltip, false);
+        }
+
+        private void OnSnapshotAvailable(TelemetrySnapshot snapshot)
+        {
+            if (Volatile.Read(ref _hoverActive) == 1 && !_disposed)
+                UpdateTooltip(FormatTooltip(snapshot));
+        }
+
+        /// <summary>"PreySense", then one line per device: usage · temperature ("—" when unknown).</summary>
+        internal static string FormatTooltip(TelemetrySnapshot snapshot)
+        {
+            if (!snapshot.IsValid) return "PreySense";
+            static string Part(int? value, string unit) =>
+                value is { } v ? v.ToString(CultureInfo.InvariantCulture) + unit : "—";
+            return $"PreySense\nCPU  {Part(snapshot.CpuUsage, "%")} · {Part(snapshot.CpuTemp, "°C")}\n"
+                 + $"GPU  {Part(snapshot.GpuUsage, "%")} · {Part(snapshot.GpuTemp, "°C")}";
+        }
+
+        private void UpdateTooltip(string text)
+        {
+            lock (_nidLock)
+            {
+                if (_disposed || !_isCreated || _nid.szTip == text) return;
+                _nid.szTip = text.Length > 127 ? text[..127] : text;
+                _nid.uFlags = NIF_TIP | NIF_SHOWTIP;
+                Shell_NotifyIcon(NIM_MODIFY, ref _nid);
+                _nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+            }
+        }
+
+        // ---- Context menu ----
 
         private static IntPtr CreateAlphaMenuBitmap(IntPtr icon)
         {
@@ -345,6 +433,45 @@ namespace PreySense.Frontend.Services
             return bitmap;
         }
 
+        /// <summary>Appends entries (recursively for submenus) and records the action behind each command id.</summary>
+        private static void AppendItems(IntPtr menu, IReadOnlyList<TrayMenuItem> items, Dictionary<uint, Action> actions, ref uint nextId)
+        {
+            foreach (var item in items)
+            {
+                if (item.IsSeparator)
+                {
+                    AppendMenu(menu, MF_SEPARATOR, UIntPtr.Zero, string.Empty);
+                    continue;
+                }
+
+                uint flags = MF_STRING | (item.Checked ? MF_CHECKED : 0) | (item.Enabled ? 0 : MF_GRAYED);
+                if (item.Children is { Count: > 0 } children)
+                {
+                    IntPtr submenu = CreatePopupMenu();
+                    if (submenu == IntPtr.Zero) continue;
+                    AppendItems(submenu, children, actions, ref nextId);
+                    // The parent menu owns the submenu from here and destroys it with itself.
+                    AppendMenu(menu, flags | MF_POPUP, (UIntPtr)(ulong)submenu, item.Text);
+                    continue;
+                }
+
+                uint id = nextId++;
+                AppendMenu(menu, flags, (UIntPtr)id, item.Text);
+                if (item.Radio)
+                {
+                    var info = new MENUITEMINFO
+                    {
+                        cbSize = (uint)Marshal.SizeOf<MENUITEMINFO>(),
+                        fMask = MIIM_FTYPE,
+                        fType = MFT_RADIOCHECK
+                    };
+                    SetMenuItemInfo(menu, id, false, ref info);
+                }
+                if (item.Invoke != null && item.Enabled)
+                    actions[id] = item.Invoke;
+            }
+        }
+
         private void ShowContextMenu(IntPtr hwnd)
         {
             ApplyMenuTheme(ThemeManager.IsLightTheme);
@@ -354,11 +481,19 @@ namespace PreySense.Frontend.Services
             IntPtr hMenu = CreatePopupMenu();
             if (hMenu == IntPtr.Zero) return;
 
-            AppendMenu(hMenu, MF_STRING, CMD_OPEN, "PreySense");
-            AppendMenu(hMenu, MF_SEPARATOR, 0, string.Empty);
-            if (_onCheckForUpdates != null)
-                AppendMenu(hMenu, MF_STRING, CMD_CHECK_UPDATES, LocalizationService.Translate("Check for Updates"));
-            AppendMenu(hMenu, MF_STRING, CMD_QUIT, LocalizationService.Translate("Quit"));
+            AppendMenu(hMenu, MF_STRING, (UIntPtr)CMD_OPEN, "PreySense");
+            AppendMenu(hMenu, MF_SEPARATOR, UIntPtr.Zero, string.Empty);
+
+            var actions = new Dictionary<uint, Action>();
+            uint nextId = FirstItemCommand;
+            try
+            {
+                AppendItems(hMenu, _buildMenu(), actions, ref nextId);
+            }
+            catch (Exception ex)
+            {
+                PreySense.AppLogger.Error($"Tray menu could not be built: {ex.Message}");
+            }
 
             IntPtr menuBitmap = _hIcon != IntPtr.Zero ? CreateAlphaMenuBitmap(_hIcon) : IntPtr.Zero;
             if (menuBitmap != IntPtr.Zero)
@@ -381,13 +516,10 @@ namespace PreySense.Frontend.Services
             {
                 _onOpen?.Invoke();
             }
-            else if (cmd == CMD_CHECK_UPDATES)
+            else if (actions.TryGetValue(cmd, out var action))
             {
-                _onCheckForUpdates?.Invoke();
-            }
-            else if (cmd == CMD_QUIT)
-            {
-                _onQuit?.Invoke();
+                try { action(); }
+                catch (Exception ex) { PreySense.AppLogger.Error($"Tray menu action failed: {ex}"); }
             }
         }
 
@@ -396,10 +528,17 @@ namespace PreySense.Frontend.Services
             if (_disposed) return;
             _disposed = true;
 
-            if (_isCreated)
+            TelemetryCoordinator.SnapshotAvailable -= OnSnapshotAvailable;
+            _hoverTimer.Dispose();
+            EndHover();
+
+            lock (_nidLock)
             {
-                Shell_NotifyIcon(NIM_DELETE, ref _nid);
-                _isCreated = false;
+                if (_isCreated)
+                {
+                    Shell_NotifyIcon(NIM_DELETE, ref _nid);
+                    _isCreated = false;
+                }
             }
 
             if (_hIcon != IntPtr.Zero)

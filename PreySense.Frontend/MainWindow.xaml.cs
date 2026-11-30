@@ -83,8 +83,7 @@ namespace PreySense.Frontend
             var helper = new System.Windows.Interop.WindowInteropHelper(this);
             IntPtr hWnd = helper.EnsureHandle();
 
-            _trayIconManager = new Services.TrayIconManager(hWnd, onOpen: ShowAndRestore, onQuit: QuitApplication,
-                onCheckForUpdates: () => _ = Services.UpdateCheckService.CheckForUpdatesManuallyAsync(null));
+            _trayIconManager = new Services.TrayIconManager(hWnd, onOpen: ShowAndRestore, buildMenu: BuildTrayMenu);
             _hwndSource = System.Windows.Interop.HwndSource.FromHwnd(hWnd);
             _hwndSource?.AddHook(_trayIconManager.WndProc);
             try { _hidArrivalWatcher = new Services.HidDeviceArrivalWatcher(hWnd); } catch { }
