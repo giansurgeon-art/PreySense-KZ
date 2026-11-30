@@ -23,6 +23,8 @@ public partial class MainViewModel
         if (visible) TelemetryCoordinator.SnapshotAvailable += OnMainWindowTelemetrySnapshot;
         else TelemetryCoordinator.SnapshotAvailable -= OnMainWindowTelemetrySnapshot;
         TelemetryCoordinator.SetDemand(TelemetryDemand.MainWindow, visible);
+        // The GPU mode can change while the window is hidden (driver or NVIDIA App); show the current one.
+        if (visible) TriggerDisplayStateRefresh();
         // Reopening waits for a new shared sample rather than displaying stale readings.
         CpuTemperatureText = GpuTemperatureText = CpuFanText = GpuFanText = ActiveGpuDisplayMode = "—";
     }

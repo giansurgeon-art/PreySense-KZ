@@ -85,9 +85,29 @@ namespace PreySense.Frontend.ViewModels
 
         // A firmware setting can be staged for the next boot. A known live
         // DDS selection takes precedence over it.
-        private static bool HasKnownDdsSelection(DdsStatus? dds) => dds is
-            { IsSupported: true, KmdResponse: 0, IsAutomatic: true } or
-            { IsSupported: true, KmdResponse: 0, ActiveMux: DdsActiveMux.Optimus or DdsActiveMux.dGPU };
+        private static bool HasKnownDdsSelection(DdsStatus? dds) => DdsModeIndex(dds) != null;
+
+        /// <summary>
+        /// The mode the driver is in now (0 Optimus, 1 Automatic, 2 NVIDIA GPU Only), or null when unknown.
+        /// KmdResponse is the kernel driver's answer to the last switch request, not part of the current state:
+        /// on a PHN16-73 it stays 1 after the driver itself leaves Automatic (e.g. when an external monitor
+        /// wired to the dGPU is connected) and for several seconds after a successful switch.
+        /// </summary>
+        internal static int? DdsModeIndex(DdsStatus? status) => status switch
+        {
+            { IsSupported: true, IsAutomatic: true } => 1,
+            { IsSupported: true, ActiveMux: DdsActiveMux.dGPU } => 2,
+            { IsSupported: true, ActiveMux: DdsActiveMux.Optimus } => 0,
+            _ => null
+        };
+
+        /// <summary>
+        /// A switch is confirmed when the driver reports the requested mode with no error, or when its
+        /// state moved from another mode to the requested one (the driver may still report KmdResponse 1).
+        /// </summary>
+        internal static bool ReachedRequestedMode(DdsStatus? before, DdsStatus? after, DdsDisplayMode target) =>
+            after?.Matches(target) == true
+            || (DdsModeIndex(after) == (int)target && DdsModeIndex(before) != (int)target);
 
         private bool ReadFirmwareDiscrete()
         {
@@ -115,13 +135,7 @@ namespace PreySense.Frontend.ViewModels
         private void ApplyDdsStatus(DdsStatus? status)
         {
             if (IsBiosDiscreteGpuActive) return;
-            ActiveGpuMuxMode = status switch
-            {
-                { IsSupported: true, KmdResponse: 0, IsAutomatic: true } => 1,
-                { IsSupported: true, KmdResponse: 0, ActiveMux: DdsActiveMux.dGPU } => 2,
-                { IsSupported: true, KmdResponse: 0, ActiveMux: DdsActiveMux.Optimus } => 0,
-                _ => -1
-            };
+            ActiveGpuMuxMode = DdsModeIndex(status) ?? -1;
             GpuMuxModeName = GetGpuModeName(ActiveGpuMuxMode);
         }
 
@@ -196,7 +210,7 @@ namespace PreySense.Frontend.ViewModels
                     return;
                 }
                 var targetDdsMode = (DdsDisplayMode)muxVal;
-                if (current.Matches(targetDdsMode))
+                if (DdsModeIndex(current) == muxVal)
                 {
                     // Auto may currently route through either GPU. Do not reset its MUX
                     // to the Optimus base or COMMIT an unchanged live driver preference.
@@ -223,11 +237,11 @@ namespace PreySense.Frontend.ViewModels
                     for (int attempt = 0; attempt < 20; attempt++)
                     {
                         confirmed = await Task.Run(() => _hw.GetDdsStatus());
-                        if (confirmed?.Matches(targetDdsMode) == true) break;
+                        if (ReachedRequestedMode(current, confirmed, targetDdsMode)) break;
                         if (attempt < 19) await Task.Delay(250);
                     }
                     ApplyDdsStatus(confirmed);
-                    if (confirmed?.Matches(targetDdsMode) != true)
+                    if (!ReachedRequestedMode(current, confirmed, targetDdsMode))
                     {
                         bool blocked = await Task.Run(() => _hw.HasDdsBlockers());
                         DiagnosticMessage = blocked

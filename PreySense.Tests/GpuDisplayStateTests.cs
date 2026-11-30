@@ -92,6 +92,73 @@ public class GpuDisplayStateTests
     }
 
     [TestMethod]
+    [DataRow(false, DdsActiveMux.Optimus, 0)]
+    [DataRow(false, DdsActiveMux.dGPU, 2)]
+    [DataRow(true, DdsActiveMux.Optimus, 1)]
+    public void ANonZeroLastSwitchResponseStillShowsTheCurrentMode(bool automatic, DdsActiveMux mux, int expected)
+    {
+        // Read on a PHN16-73 with an external monitor on the dGPU: IsAutomatic=false, ActiveMux=Optimus,
+        // KmdResponse=1. The current mode is still known, so its tile must stay highlighted.
+        var vm = (MainViewModel)RuntimeHelpers.GetUninitializedObject(typeof(MainViewModel));
+        var apply = typeof(MainViewModel).GetMethod("ApplyDdsStatus", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        apply.Invoke(vm, [new DdsStatus(true, automatic, mux, 1, 0)]);
+        Assert.AreEqual(expected, vm.ActiveGpuMuxMode);
+        // Matching a requested mode stays strict.
+        Assert.IsFalse(new DdsStatus(true, automatic, mux, 1, 0).Matches(DdsDisplayMode.Optimus));
+    }
+
+    [TestMethod]
+    public void ASwitchIsConfirmedWhenTheDriverMovedToTheRequestedMode()
+    {
+        var manual = new DdsStatus(true, false, DdsActiveMux.Optimus, 1, 0);
+        var automatic = manual with { IsAutomatic = true };
+        // The driver keeps KmdResponse 1 for a while after a successful switch to Automatic.
+        Assert.IsTrue(MainViewModel.ReachedRequestedMode(manual, automatic, DdsDisplayMode.Automatic));
+        Assert.IsTrue(MainViewModel.ReachedRequestedMode(manual, automatic with { KmdResponse = 0 }, DdsDisplayMode.Automatic));
+        // No movement is not a confirmation, and an unknown state never is.
+        Assert.IsFalse(MainViewModel.ReachedRequestedMode(manual, manual, DdsDisplayMode.Automatic));
+        Assert.IsFalse(MainViewModel.ReachedRequestedMode(automatic, automatic, DdsDisplayMode.Automatic));
+        Assert.IsFalse(MainViewModel.ReachedRequestedMode(manual, null, DdsDisplayMode.Automatic));
+        Assert.IsFalse(MainViewModel.ReachedRequestedMode(manual, automatic with { ActiveMux = DdsActiveMux.Unknown, IsAutomatic = false }, DdsDisplayMode.Automatic));
+    }
+
+    [TestMethod]
+    public async Task SwitchSucceedsWhileTheDriverStillReportsTheLastResponse()
+    {
+        var hardware = new StickyResponseDds();
+        var vm = (MainViewModel)RuntimeHelpers.GetUninitializedObject(typeof(MainViewModel));
+        typeof(MainViewModel).GetField("_hw", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, hardware);
+        typeof(MainViewModel).GetField("_activeGpuMuxMode", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, 0);
+        // The refresh-rate lists are re-read after a switch; give the uninitialized view model empty ones.
+        foreach (var field in typeof(MainViewModel).GetFields(BindingFlags.NonPublic | BindingFlags.Instance))
+            if (field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition() == typeof(System.Collections.ObjectModel.ObservableCollection<>))
+                field.SetValue(vm, Activator.CreateInstance(field.FieldType));
+        var apply = typeof(MainViewModel).GetMethod("ApplyGpuMuxModeCoreAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        await (Task)apply.Invoke(vm, [1, false])!;
+        Assert.AreEqual(1, hardware.Requests);
+        Assert.IsTrue(vm.IsGpuAutoActive);
+        Assert.Contains("set to Automatic", vm.DiagnosticMessage);
+
+        // Already in Automatic with KmdResponse 1: nothing to commit.
+        await (Task)apply.Invoke(vm, [1, false])!;
+        Assert.AreEqual(1, hardware.Requests);
+        Assert.Contains("already set", vm.DiagnosticMessage);
+    }
+
+    private sealed class StickyResponseDds : MockHardwareService, IHardwareService
+    {
+        public int Requests;
+        private bool _automatic;
+        public new DdsStatus? GetDdsStatus() => new(true, _automatic, DdsActiveMux.Optimus, 1, 0);
+        public new (bool Success, string Message) SetDdsMode(DdsDisplayMode mode)
+        {
+            Requests++;
+            _automatic = mode == DdsDisplayMode.Automatic;
+            return (true, "ok");
+        }
+    }
+
+    [TestMethod]
     [DoNotParallelize]
     [DataRow(DdsActiveMux.Optimus)]
     [DataRow(DdsActiveMux.dGPU)]
@@ -215,8 +282,10 @@ public class GpuDisplayStateTests
         var vm = (MainViewModel)RuntimeHelpers.GetUninitializedObject(typeof(MainViewModel));
         typeof(MainViewModel).GetField("_hw", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, hardware);
         typeof(MainViewModel).GetField("_activeGpuMuxMode", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(vm, 1);
-        typeof(MainViewModel).GetField("<AvailableRefreshRates>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(vm, new System.Collections.ObjectModel.ObservableCollection<string>());
+        // The refresh-rate lists are re-read after a switch; give the uninitialized view model empty ones.
+        foreach (var field in typeof(MainViewModel).GetFields(BindingFlags.NonPublic | BindingFlags.Instance))
+            if (field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition() == typeof(System.Collections.ObjectModel.ObservableCollection<>))
+                field.SetValue(vm, Activator.CreateInstance(field.FieldType));
         typeof(MainViewModel).GetField("_dispatcher", BindingFlags.NonPublic | BindingFlags.Instance)!
             .SetValue(vm, Dispatcher.CurrentDispatcher);
         return vm;
