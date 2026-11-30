@@ -67,7 +67,11 @@ namespace PreySense.Frontend.ViewModels
 
         /// <summary>Active displays plus the selected display's rates, read off the UI thread.</summary>
         internal sealed record RefreshRateSnapshot(
-            IReadOnlyList<DisplayManager.DisplayTargetInfo> Displays, string? DisplayId, List<int>? Rates, int CurrentRate);
+            IReadOnlyList<DisplayManager.DisplayTargetInfo> Displays, string? DisplayId, List<int>? Rates, int CurrentRate,
+            bool AutoSelected = false);
+
+        /// <summary>The selected monitor was picked because the built-in panel was off, not by the user.</summary>
+        private volatile bool _displayAutoSelected;
 
         internal RefreshRateSnapshot ReadRefreshRateSnapshot()
         {
@@ -77,8 +81,17 @@ namespace PreySense.Frontend.ViewModels
 
             // A selected monitor that was unplugged falls back to the built-in panel.
             string? id = _selectedDisplayId;
+            bool autoSelected = id != null && _displayAutoSelected;
             if (id != null && !displays.Any(d => !d.IsBuiltIn && d.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
-                id = null;
+                (id, autoSelected) = (null, false);
+
+            // "Second screen only": the built-in panel is off, so pick the active monitor instead of
+            // leaving the selector empty. Once the panel is back, an automatic pick returns to it.
+            bool builtInActive = displays.Count == 0 || displays.Any(d => d.IsBuiltIn);
+            if (autoSelected && builtInActive)
+                (id, autoSelected) = (null, false);
+            if (id == null && !builtInActive && displays.FirstOrDefault(d => !d.IsBuiltIn) is { } external)
+                (id, autoSelected) = (external.Id, true);
 
             List<int>? rates = null;
             int current = 0;
@@ -91,11 +104,12 @@ namespace PreySense.Frontend.ViewModels
             {
                 AppLogger.Error($"Display refresh rate read failed: {ex.Message}");
             }
-            return new RefreshRateSnapshot(displays, id, rates, current);
+            return new RefreshRateSnapshot(displays, id, rates, current, autoSelected);
         }
 
         internal void ApplyRefreshRateSnapshot(RefreshRateSnapshot snapshot)
         {
+            _displayAutoSelected = snapshot.AutoSelected;
             ApplyDisplayChoices(snapshot.Displays, snapshot.DisplayId);
             ApplyRefreshRateOptions(snapshot.Rates, snapshot.CurrentRate);
         }
@@ -116,7 +130,6 @@ namespace PreySense.Frontend.ViewModels
                 _selectedDisplayId = selectedId;
                 IsBuiltInDisplaySelected = selectedId is null;
                 if (_hw is ProductionHardwareService production) production.DisplayGpuTarget = selectedId;
-                // Built-in off and no monitor picked yet: nothing selected, control disabled with a hint.
                 SelectedDisplayChoice = AvailableDisplays.FirstOrDefault(c => c.Id == selectedId);
                 IsDisplaySelectorVisible = displays.Any(d => !d.IsBuiltIn);
             }
@@ -142,6 +155,7 @@ namespace PreySense.Frontend.ViewModels
         partial void OnSelectedDisplayChoiceChanged(DisplayChoice? value)
         {
             if (_isUpdatingDisplayChoices || value == null) return;
+            _displayAutoSelected = false;
             _selectedDisplayId = value.Id;
             IsBuiltInDisplaySelected = value.Id is null;
             if (_hw is ProductionHardwareService production) production.DisplayGpuTarget = value.Id;
