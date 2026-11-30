@@ -205,6 +205,30 @@ public class RefreshRateSelectionTests
     }
 
     [TestMethod]
+    public void SecondScreenOnlySelectsTheActiveMonitorAndReturnsToThePanelLater()
+    {
+        var hardware = new DisplayHardware { ExternalOnly = true };
+        var vm = Create(hardware);
+        SetField(vm, "<AvailableDisplays>k__BackingField", new ObservableCollection<DisplayChoice>());
+
+        var snapshot = vm.ReadRefreshRateSnapshot();
+        Assert.AreEqual(LgId, snapshot.DisplayId, "With the built-in panel off, the active monitor is selected.");
+        Assert.IsTrue(snapshot.AutoSelected);
+        Assert.AreEqual(144, snapshot.CurrentRate);
+        vm.ApplyRefreshRateSnapshot(snapshot);
+        Assert.AreEqual(LgId, vm.SelectedDisplayChoice?.Id);
+
+        hardware.ExternalOnly = false;
+        snapshot = vm.ReadRefreshRateSnapshot();
+        Assert.IsNull(snapshot.DisplayId, "An automatic pick returns to the panel once it is back.");
+        vm.ApplyRefreshRateSnapshot(snapshot);
+
+        // A monitor the user picked stays picked when the panel is on.
+        vm.SelectedDisplayChoice = vm.AvailableDisplays.First(c => c.Id == LgId);
+        Assert.AreEqual(LgId, vm.ReadRefreshRateSnapshot().DisplayId);
+    }
+
+    [TestMethod]
     public void DisplayChoicesNameTheBuiltInPanelAndDisambiguateTwins()
     {
         var choices = MainViewModel.BuildDisplayChoices(new[]
@@ -229,11 +253,14 @@ public class RefreshRateSelectionTests
         public List<int> Requests = new();
         public List<string> ExternalRequests = new();
         public new List<int> GetSupportedRefreshRates() => PanelOff ? new() : new() { 60, 120, 240 };
-        public IReadOnlyList<DisplayManager.DisplayTargetInfo> GetActiveDisplays() =>
-        [
-            new("int", @"\\.\DISPLAY1", "", true),
-            new(LgId, @"\\.\DISPLAY5", "LG ULTRAGEAR", false)
-        ];
+        public bool ExternalOnly;
+        public IReadOnlyList<DisplayManager.DisplayTargetInfo> GetActiveDisplays() => ExternalOnly
+            ? [new(LgId, @"\\.\DISPLAY5", "LG ULTRAGEAR", false)]
+            :
+            [
+                new("int", @"\\.\DISPLAY1", "", true),
+                new(LgId, @"\\.\DISPLAY5", "LG ULTRAGEAR", false)
+            ];
         public int GetDisplayRefreshRate(string? displayId) =>
             displayId == LgId ? ExternalRate : displayId is null ? GetDisplayRefreshRate() : 0;
         public bool SetDisplayRefreshRate(int hz, string? displayId)
