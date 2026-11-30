@@ -73,6 +73,51 @@ public partial class HardwareOverlay
 
     private string CompactFpsText() => _currentFps.ToString();
 
+    /// <summary>
+    /// Typical widest reading per metric ('0' = a digit). Columns reserve at least this width so the
+    /// overlay keeps its size while values change; a reading beyond it still widens the column.
+    /// </summary>
+    private static (string Value, string Unit)? StableTemplate(string metric) => metric switch
+    {
+        "Usage" => ("100", "%"),
+        "Temperature" => ("100", "°C"),
+        "Clock" or "Effective Clock" => ("0000", "MHz"),
+        "Memory Speed" => ("00000", "MHz"),
+        "Voltage" => ("0.000", "v"),
+        "Power" or "Power Limit" => ("000.0", "W"),
+        "Memory" => ("00.0", "GB"),
+        "Fan Speed" => ("0000", "RPM"),
+        "FPS" => ("000", "FPS"),
+        _ => null
+    };
+
+    private float _stableWidthScale = -1;
+    private readonly Dictionary<string, int> _stableWidths = new(StringComparer.Ordinal);
+
+    /// <summary>Width of the metric's template, drawn with the font's widest digit; 0 when it has none.</summary>
+    private int StableWidth(Graphics graphics, string metric)
+    {
+        if (StableTemplate(metric) is not { } template) return 0;
+        if (_stableWidthScale != _lastScale)
+        {
+            _stableWidths.Clear();
+            _stableWidthScale = _lastScale;
+        }
+        if (_stableWidths.TryGetValue(metric, out int cached)) return cached;
+
+        var format = StringFormat.GenericTypographic;
+        char widest = '0';
+        float widestW = 0;
+        for (char digit = '0'; digit <= '9'; digit++)
+        {
+            float w = graphics.MeasureString(digit.ToString(), _font!, 1000, format).Width;
+            if (w > widestW) { widestW = w; widest = digit; }
+        }
+        int width = (int)Math.Ceiling(MeasureOrDrawMetric(graphics, (template.Value.Replace('0', widest), template.Unit)));
+        _stableWidths[metric] = width;
+        return width;
+    }
+
     private OverlayLayoutMetrics ComputeOverlayLayout(float sc)
     {
         int padX = S(sc, BasePadX);
@@ -181,7 +226,8 @@ public partial class HardwareOverlay
             if (_showHeaders && !verticalLayout && cells.Count > 0)
                 labelColW = deviceWidth;
             if (compactFps)
-                fpsColW = (int)Math.Ceiling(MeasureOrDrawMetric(graphics, (CompactFpsText(), "FPS")));
+                fpsColW = Math.Max(StableWidth(graphics, "FPS"),
+                    (int)Math.Ceiling(MeasureOrDrawMetric(graphics, (CompactFpsText(), "FPS"))));
 
             foreach (var cell in cells)
             {
@@ -193,7 +239,8 @@ public partial class HardwareOverlay
                     labelColW = Math.Max(labelColW, labelWidth);
                 }
 
-                int valueWidth = (int)Math.Ceiling(MeasureOrDrawMetric(graphics, GetMetricText(metric, isGpu)));
+                int valueWidth = Math.Max(StableWidth(graphics, metric),
+                    (int)Math.Ceiling(MeasureOrDrawMetric(graphics, GetMetricText(metric, isGpu))));
                 int contentWidth = Math.Max(valueWidth, verticalLayout && _showHeaders ? deviceWidth : 0);
                 valueWidths[cell.Col] = Math.Max(valueWidths[cell.Col], contentWidth);
             }

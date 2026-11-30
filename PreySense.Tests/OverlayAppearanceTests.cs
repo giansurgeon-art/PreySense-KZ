@@ -380,6 +380,28 @@ public class OverlayAppearanceTests
     }
 
     [TestMethod]
+    public void OverlayWidthStaysFixedWhileValuesChangeWithinTheirRange()
+    {
+        using var overlay = new PaintableOverlay();
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var type = typeof(HardwareOverlay);
+        type.GetField("_columnCpu", flags)!.SetValue(overlay, new[] { "Usage", "Effective Clock", "Power", "Fan Speed" });
+        type.GetField("_columnGpu", flags)!.SetValue(overlay, new[] { "None", "None", "None", "None" });
+        var (usage, clock, power, fan) = (HardwareControl.cpuUsage, HardwareControl.cpuEffectiveMhz, HardwareControl.cpuPower, HardwareControl.cpuFanRPM);
+        try
+        {
+            (HardwareControl.cpuUsage, HardwareControl.cpuEffectiveMhz, HardwareControl.cpuPower, HardwareControl.cpuFanRPM) = (3, 798, 4.2f, 0);
+            int idle = overlay.CalculateOverlaySize(100).Width;
+            (HardwareControl.cpuUsage, HardwareControl.cpuEffectiveMhz, HardwareControl.cpuPower, HardwareControl.cpuFanRPM) = (100, 5481, 118.4f, 5900);
+            Assert.AreEqual(idle, overlay.CalculateOverlaySize(100).Width);
+        }
+        finally
+        {
+            (HardwareControl.cpuUsage, HardwareControl.cpuEffectiveMhz, HardwareControl.cpuPower, HardwareControl.cpuFanRPM) = (usage, clock, power, fan);
+        }
+    }
+
+    [TestMethod]
     public void SingleRow_PlacesGpuGroupBesideCpuGroup()
     {
         using var overlay = new PaintableOverlay();
