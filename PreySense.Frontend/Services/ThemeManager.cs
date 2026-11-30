@@ -237,6 +237,7 @@ public static class ThemeManager
             SetBrush("WindowShellBgBrush", WindowBackground);
             SetBrush("WindowShellBorderBrush", Colors.Transparent);
             SetBrush("SeparatorBrush", glass ? Parse("#28FFFFFF") : isLight ? Palette["BorderMainColor"].Light : DarkColor("BorderMainColor"));
+            SetBrush("SurfaceOverlayLightBrush", isLight ? Parse("#14000000") : Parse("#14FFFFFF"));
             Application.Current.Resources["WindowShellBorderThickness"] = new Thickness(0);
             Application.Current.Resources["SelectedControlBorderThickness"] = new Thickness(2);
             SetBrush("InputBgBrush", isLight ? Palette["ButtonMainColor"].Light : DarkColor("ButtonMainColor"));

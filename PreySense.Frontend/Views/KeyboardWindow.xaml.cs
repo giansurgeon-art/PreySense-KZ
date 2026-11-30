@@ -27,9 +27,16 @@ namespace PreySense.Frontend.Views
         {
             if (!IsVisible || !_isLoaded || DataContext is not MainViewModel vm)
                 return;
-            SyncFromViewModel(vm);
-            await vm.DetectLightingDevicesAsync();
-            UpdateLightingWindowWidth(vm);
+            try
+            {
+                SyncFromViewModel(vm);
+                await vm.DetectLightingDevicesAsync();
+                UpdateLightingWindowWidth(vm);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"KeyboardWindow_IsVisibleChanged: {ex}");
+            }
         }
 
         private void SyncFromViewModel(MainViewModel vm)
@@ -100,12 +107,19 @@ namespace PreySense.Frontend.Views
         {
             if (DataContext is MainViewModel vm)
             {
-                BindLightingViewModel(vm);
-                SyncFromViewModel(vm);
-                _isLoaded = true;
-                PreySense.Core.Hardware.HidArrivalHub.Arrived += OnLightingDevicesChanged;
-                await vm.DetectLightingDevicesAsync();
-                UpdateLightingWindowWidth(vm);
+                try
+                {
+                    BindLightingViewModel(vm);
+                    SyncFromViewModel(vm);
+                    _isLoaded = true;
+                    PreySense.Core.Hardware.HidArrivalHub.Arrived += OnLightingDevicesChanged;
+                    await vm.DetectLightingDevicesAsync();
+                    UpdateLightingWindowWidth(vm);
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error($"KeyboardWindow_Loaded: {ex}");
+                }
             }
         }
 
@@ -113,7 +127,14 @@ namespace PreySense.Frontend.Views
         {
             _ = Dispatcher.InvokeAsync(async () =>
             {
-                if (IsVisible && DataContext is MainViewModel vm) await vm.DetectLightingDevicesAsync();
+                try
+                {
+                    if (IsVisible && DataContext is MainViewModel vm) await vm.DetectLightingDevicesAsync();
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error($"OnLightingDevicesChanged: {ex}");
+                }
             });
         }
 
@@ -200,7 +221,7 @@ namespace PreySense.Frontend.Views
         {
             if (ComboPresetStatic == null) return;
 
-            int targetIndex = 1; // Default to "Predator" (index 1 after Custom)
+            int targetIndex = 0; // Default to "Custom" (index 0)
             string preset = vm.SelectedZonePreset;
             if (!string.IsNullOrWhiteSpace(preset) &&
                 !string.Equals(preset, "None", StringComparison.OrdinalIgnoreCase))

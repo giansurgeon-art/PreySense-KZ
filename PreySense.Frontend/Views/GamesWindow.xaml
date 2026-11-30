@@ -126,9 +126,9 @@
                                         IconGlyph="{x:Static controls:Glyphs.Cpu}"
                                         IsChecked="{Binding SelectedGameProfile.ApplyCpuLimits, Mode=TwoWay}"/>
                                     <StackPanel IsEnabled="{Binding IsChecked, ElementName=GameCpuLimits}">
-                                        <controls:SettingValueRow x:Name="GamePl1" Title="Sustained Long Power [PL1]" AllowEmpty="True" Unit="W" Minimum="5" Maximum="300"
+                                        <controls:SettingValueRow x:Name="GamePl1" Title="Sustained Long Power [PL1]" AllowEmpty="True" Unit="W" Minimum="5" Maximum="300" StepIncrement="5" ShowStepper="True"
                                             Value="{Binding SelectedGameProfile.CpuPl1Watts, Mode=TwoWay, TargetNullValue=NaN, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <controls:SettingValueRow x:Name="GamePl2" Title="Burst Peak Power [PL2]" AllowEmpty="True" Unit="W" Minimum="5" Maximum="300"
+                                        <controls:SettingValueRow x:Name="GamePl2" Title="Burst Peak Power [PL2]" AllowEmpty="True" Unit="W" Minimum="5" Maximum="300" StepIncrement="5" ShowStepper="True"
                                             Value="{Binding SelectedGameProfile.CpuPl2Watts, Mode=TwoWay, TargetNullValue=NaN, UpdateSourceTrigger=PropertyChanged}"/>
                                         <StackPanel Margin="{StaticResource StandardRowMargin}">
                                             <Grid Margin="0,4,0,0">
@@ -136,32 +136,33 @@
                                                 <TextBlock x:Name="GameTauLabel" Style="{DynamicResource SettingValueStyle}"/>
                                             </Grid>
                                             <Slider x:Name="GameTauSlider" Minimum="0" Maximum="11" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Margin="0,4,0,0" services:SliderDebounce.DraftValueChanged="GameTau_ValueChanged" ValueChanged="GameTau_ValueChanged"/>
+                                                Margin="{StaticResource SliderTrackMargin}" services:SliderDebounce.DraftValueChanged="GameTau_ValueChanged" ValueChanged="GameTau_ValueChanged"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                        <StackPanel Visibility="{Binding EnableGpuPowerLimitControl, Converter={StaticResource BoolToVis}}">
+                        <StackPanel x:Name="GameGpuPowerPanel" Visibility="{Binding EnableGpuPowerLimitControl, Converter={StaticResource BoolToVis}}">
                             <Border Style="{StaticResource OriginalSectionPanelStyle}" Margin="{StaticResource StandardSectionMargin}">
                                 <StackPanel>
-                                    <controls:SettingSwitchRow x:Name="GameGpuLimits" Title="GPU Power Limits"
+                                    <controls:SettingSwitchRow x:Name="GameGpuLimits" Title="GPU Power Limit"
                                         IconGlyph="{x:Static controls:Glyphs.Gpu}"
                                         IsChecked="{Binding SelectedGameProfile.ApplyGpuLimits, Mode=TwoWay}"/>
-                                    <StackPanel IsEnabled="{Binding IsChecked, ElementName=GameGpuLimits}">
-                                        <StackPanel Margin="{StaticResource StandardRowMargin}">
-                                            <Grid><TextBlock Text="Delta" Style="{DynamicResource SettingLabelStyle}"/><TextBlock x:Name="GameDeltaLabel" Style="{DynamicResource SettingValueStyle}"/></Grid>
-                                            <Slider x:Name="GameDeltaSlider" Minimum="0" Maximum="255" SmallChange="5" LargeChange="5" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,4,0,0" services:SliderDebounce.DraftValueChanged="GameGpuOffsets_ValueChanged" ValueChanged="GameGpuOffsets_ValueChanged"/>
-                                        </StackPanel>
-                                        <StackPanel Margin="{StaticResource StandardRowMargin}">
-                                            <Grid><TextBlock Text="Dynamic Boost" Style="{DynamicResource SettingLabelStyle}"/><TextBlock x:Name="GameDynamicBoostLabel" Style="{DynamicResource SettingValueStyle}"/></Grid>
-                                            <Slider x:Name="GameDynamicBoostSlider" Minimum="0" Maximum="25" SmallChange="5" LargeChange="5" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,4,0,0" services:SliderDebounce.DraftValueChanged="GameGpuOffsets_ValueChanged" ValueChanged="GameGpuOffsets_ValueChanged"/>
-                                        </StackPanel>
-                                        <StackPanel Margin="{StaticResource StandardRowMargin}">
-                                            <Grid><TextBlock Text="Platform Power Limit Offset" Style="{DynamicResource SettingLabelStyle}"/><TextBlock x:Name="GamePlatformLabel" Style="{DynamicResource SettingValueStyle}"/></Grid>
-                                            <Slider x:Name="GamePlatformSlider" Minimum="0" Maximum="255" SmallChange="5" LargeChange="5" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,4,0,0" services:SliderDebounce.DraftValueChanged="GameGpuOffsets_ValueChanged" ValueChanged="GameGpuOffsets_ValueChanged"/>
-                                        </StackPanel>
-                                    </StackPanel>
+                                    <controls:SettingSliderRow x:Name="GameGpuPowerCap" Title="GPU Power Limit"
+                                        IsEnabled="{Binding IsChecked, ElementName=GameGpuLimits}"
+                                        Minimum="5" Maximum="5" TickFrequency="5" SmallChange="5" LargeChange="5"
+                                        IsSnapToTickEnabled="True" StepIncrement="5" ShowStepper="True"
+                                        DraftValueChanged="GameGpuCap_DraftChanged"
+                                        ValueChanged="GameGpuCap_ValueChanged"/>
+                                    <Border x:Name="GameGpuOverrideWarningBanner"
+                                        Visibility="{Binding HasHigherPriorityGpuOverride, Converter={StaticResource BoolToVis}}"
+                                        Background="{DynamicResource WarningSurfaceBrush}"
+                                        CornerRadius="6" Padding="10,7" Margin="0,8,0,0">
+                                        <TextBlock Text="{Binding GpuOverrideWarningText}"
+                                            FontSize="{DynamicResource FontSizeBody}"
+                                            Foreground="{DynamicResource WarningTextBrush}"
+                                            TextWrapping="Wrap"/>
+                                    </Border>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -178,7 +179,7 @@
                     </TextBlock>
                 </StackPanel>
             </ScrollViewer>
-            <UniformGrid x:Name="GamesFooter" Grid.Row="2" Columns="1" Style="{StaticResource WindowFooterPanelStyle}" Margin="14,-8,14,14">
+            <UniformGrid x:Name="GamesFooter" Grid.Row="2" Columns="1" Style="{StaticResource WindowFooterPanelStyle}">
                 <Button Content="Save" IsEnabled="{Binding HasSelectedGameProfile}"
                     Click="SaveGame_Click" Style="{StaticResource WindowFooterButtonStyle}"/>
             </UniformGrid>

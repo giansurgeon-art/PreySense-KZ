@@ -28,7 +28,7 @@ namespace PreySense.Overlay
             UpdateLayeredWindow();
         }
 
-        private void UpdateLayeredWindow()
+        protected virtual void UpdateLayeredWindow()
         {
             if (Handle == IntPtr.Zero) return;
             BeforeUpdateLayeredWindow();
@@ -90,12 +90,6 @@ namespace PreySense.Overlay
             if (Handle == IntPtr.Zero)
                 return;
             NativeMethods.ShowWindow(Handle, NativeMethods.SW_HIDE);
-        }
-
-        protected void EnsureHandleCreated()
-        {
-            if (Handle == IntPtr.Zero)
-                CreateWindowOnly();
         }
 
         public virtual void Close()

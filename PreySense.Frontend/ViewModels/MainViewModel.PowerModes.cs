@@ -27,7 +27,6 @@ namespace PreySense.Frontend.ViewModels
         {
             void UpdateUi()
             {
-                _streamingCpuLimits = null;
                 ActivePowerMode = mode;
                 TauSeconds = TauForMode(mode);
                 UpdateModeName(mode);
@@ -374,7 +373,7 @@ namespace PreySense.Frontend.ViewModels
                 DiagnosticMessage = "Mode selected, but CPU boost failed.";
             // OnPowerModeChanged skips RestoreFanMode while the mode-switch gate is held — load here.
             await Task.Run(RestoreFanMode).ConfigureAwait(true);
-            PersistSessionSettings();
+            QueuePersistSessionSettings();
             return true;
         }
 
@@ -440,7 +439,7 @@ namespace PreySense.Frontend.ViewModels
             if (_suppressPowerProfile || value < 0)
                 return;
 
-            PersistSessionSettings();
+            QueuePersistSessionSettings();
             if (_currentPowerSource == PowerSourceKind.Ac)
                 ApplyPowerProfileForSource(_currentPowerSource);
         }
@@ -456,13 +455,13 @@ namespace PreySense.Frontend.ViewModels
                 _suppressPowerProfile = true;
                 BatteryPowerModeIndex = ProfileManager.SourceProfileIndex(ProfileManager.DefaultBatterySourceMode);
                 _suppressPowerProfile = false;
-                PersistSessionSettings();
+                QueuePersistSessionSettings();
                 if (_currentPowerSource == PowerSourceKind.Battery)
                     ApplyPowerProfileForSource(PowerSourceKind.Battery);
                 return;
             }
 
-            PersistSessionSettings();
+            QueuePersistSessionSettings();
             if (_currentPowerSource == PowerSourceKind.Battery)
                 ApplyPowerProfileForSource(PowerSourceKind.Battery);
         }
@@ -483,43 +482,6 @@ namespace PreySense.Frontend.ViewModels
         {
             PowerModeName = GetModeTitle(mode);
             ActiveModeWattageInfo = "—";
-        }
-
-        [RelayCommand]
-        public async Task SetCpuBoostAsync(string boostModeStr)
-        {
-            if (!int.TryParse(boostModeStr, out int boostVal))
-                return;
-            byte mode = ActivePowerMode;
-            int index = mode switch { 0x06 => 0, 0x00 => 1, 0x04 => 3, 0x05 => 4, _ => 2 };
-            int boost = Math.Clamp(boostVal, 0, 6);
-            SetCpuBoostForModeIndex(index, boost);
-            try
-            {
-                TuningStore.Update(cfg =>
-                {
-                    var profile = mode switch
-                    {
-                        0 => cfg.Tuning.Quiet,
-                        1 => cfg.Tuning.Balanced,
-                        4 => cfg.Tuning.Performance,
-                        5 => cfg.Tuning.Turbo,
-                        6 => cfg.Tuning.Eco,
-                        _ => cfg.Tuning.Balanced
-                    };
-                    profile.ApplyCpuBoost = true;
-                    profile.CpuBoostMode = boost;
-                    profile.CpuBoost = boost > 0;
-                });
-            }
-            catch { }
-            if (!await TryEnterModeSwitchGateAsync()) return;
-            try
-            {
-                if (!_disposed && ActivePowerMode == mode)
-                    await ApplyCpuBoostForModeAsync(mode);
-            }
-            finally { ExitModeSwitchGate(); }
         }
 
         internal static string GetCpuBoostModeName(int boostMode) =>

@@ -8,7 +8,7 @@ Files must explicitly contain `"SchemaVersion": 2`. Version 1 is not migrated. O
 
 Saved files use two-space indentation, stable section/property ordering and consistent line breaks. CPU settings appear together, followed by GPU settings; captured factory profiles are ordered Quiet, Eco, Balanced, Performance, Turbo. Null tuning values stay null and explicit zero values stay zero. Unknown properties at the root, Tuning and individual tuning-profile levels are preserved during supported-version saves.
 
-Current serialized names are `CpuTurboTimeLimitSeconds`, `GpuPowerOffsetWatts`, `GpuNominalPowerWatts`, `BackgroundOpacityPercent` and `TextOpacityPercent`. These names describe time, offsets and opacity directly. Old spellings are not imported or renamed.
+Current serialized names are `CpuTurboTimeLimitSeconds`, `GpuNominalPowerWatts`, `BackgroundOpacityPercent` and `TextOpacityPercent`. These names describe time, nominal power and opacity directly. Old spellings are not imported or renamed.
 
 Writes go through a temporary file in the same directory and replace/move into place only after validation. Malformed JSON and invalid or unsupported settings report errors; the service does not search AppData for another settings file. There are no automatic `.bak` files. Back up a file yourself before manual edits. Editing the file does not directly invoke hardware writes; the app loads settings at startup or explicit reload.
 Identical saves leave the file untouched. Before skipping a write, the service checks its existing contents, so deleting or externally editing the file does not cause an explicit save to be silently ignored. Validation and caller-object isolation still apply.
@@ -61,15 +61,13 @@ The five user profiles are `Quiet`, `Eco`, `Balanced`, `Performance` and `Turbo`
 | `CpuTurboTimeLimitSeconds` | Turbo time-window selection; **449 means Infinite**, not literal seconds. |
 | `CpuBoostMode` | Windows PERFBOOSTMODE, 0–6. |
 | `CpuBoost` | Retained legacy on/off field within supported-version profiles; `CpuBoostMode` takes priority. |
-| `ApplyGpuLimits` | Whether this profile's GPU offsets should be applied. |
-| `GpuPowerOffsetWatts` | Acer GPU base-power offset (CT), 0–255 W in steps of 5. |
-| `GpuDynamicBoostWatts` | Separate Dynamic Boost offset, 0–25 W in steps of 5. |
-| `PlatformPowerOffsetWatts` | Separate Acer platform-power offset (CP), 0–255 W in steps of 5. |
-| `GpuNominalPowerWatts` | Arithmetic reference from the verified GPU baseline plus GPU offsets. **Not measured draw or an enforced power-limit reading.** Null when the baseline is unavailable. |
+| `ApplyGpuLimits` | Whether this profile's GPU power limit should be applied. |
+| `GpuPowerCapWatts` | Absolute GPU runtime power cap in whole watts. Null leaves the mode without a saved GPU cap. |
+| `GpuNominalPowerWatts` | Captured ERM4 per-mode GPU baseline wattage (or null when unavailable). **Not measured draw or an enforced power-limit reading.** |
 
-`FactoryDefaults` is a separate map of driver-read mode records. Missing records are captured by the app's calibration path; they do not populate saved user profiles. CPU-only capture can be complete without GPU ERM4 fields; GPU tuning requires the GPU fields. `FactoryStaticCpuPl1Watts` and `FactoryStaticCpuPl2Watts` store global MSR limits used by the existing tuning policy. `GpuBasePowerWatts` is verified baseline metadata, not a live board-power sample.
+`FactoryDefaults` is a separate map of driver-read mode records. Missing records are captured by the app's calibration path; they do not populate saved user profiles. CPU-only capture can be complete without GPU ERM4 fields. `Erm4GpuProfilesSupported` records GPU profile support. Null means unknown. A native GPU cap can be applied independently. `FactoryStaticCpuPl1Watts` and `FactoryStaticCpuPl2Watts` store global MSR limits used by the existing tuning policy. `GpuBasePowerWatts` stores verified baseline metadata only when ERM4 factory GPU profiles are available.
 
-Global PROCHOT fields are `ApplyProchotOffset`, `ProchotOffsetCelsius`, `FactoryProchotOffsetCelsius`, `FactoryProchotOffsetLocked` and `FactoryTjMaxCelsius`. Offsets are 0–63 °C below Tj-Max. They are not per-mode values. An unreadable value is null; a locked or unavailable control is disabled. CPU boost is per-mode only (`CpuBoostMode` on each profile).
+CPU boost is per-mode only (`CpuBoostMode` on each profile).
 
 Example of an unset user profile (an excerpt, not a complete configuration):
 
@@ -82,16 +80,14 @@ Example of an unset user profile (an excerpt, not a complete configuration):
   "CpuBoostMode": null,
   "CpuBoost": null,
   "ApplyGpuLimits": false,
-  "GpuPowerOffsetWatts": null,
-  "GpuDynamicBoostWatts": null,
-  "PlatformPowerOffsetWatts": null,
+  "GpuPowerCapWatts": null,
   "GpuNominalPowerWatts": null
 }
 ```
 
 ## Overlay layout
 
-`ScalePercent` is 50–200. `BackgroundOpacityPercent` and `TextOpacityPercent` are 0–100, where 0 is transparent. Position presets use Left/Center/Right and Top/Center/Bottom. Each entry in `Slots` chooses `CpuMetric`, `GpuMetric` and `ShowGraph`. `None` requests no sensor for that column. Turning a graph off does not disable its numeric metric's collection. Missing sensor readings display N/A.
+`ScalePercent` is 50–200. `BackgroundOpacityPercent` and `TextOpacityPercent` are 0–100, where 0 is transparent. `Orientation` selects `Horizontal` (default) or `Vertical`. Set a slot’s `ShowGraph` to `true` to plot its latest 60 numeric samples. In horizontal orientation, graphs appear beside each reading. In vertical orientation, the CPU and GPU traces share a graph below the metric row. `BackgroundMode` selects `Continuous` (default; matching CPU/GPU graphs merge into one dual-series chart) or `Split` (per-row panels with separate graphs). `Columns` is the number of coupled metric slots (1–8); `Rows` stays 2 for the CPU/GPU bands. `ShowLabels` (`true` by default) toggles device headers and short metric labels (`Use`/`Tmp`/`Eff`/`Vlt`, …), and `ShowFrameTimeGraph` (`false` by default) adds a frame-time graph (ms) when FPS is active. Position presets use Left/Center/Right and Top/Center/Bottom. Each `Slots` entry is a coupled metric (`CpuMetric` and `GpuMetric` for the same family, e.g. both `"Temperature"`), plus `ShowGraph` and `Column`. Legacy two-row independent grids are normalized into coupled slots on load. Turning a graph off does not disable its numeric metric's collection. Missing sensor readings display N/A.
 
 
 Advanced appearance settings live only in `Overlay` in JSON; there are no corresponding UI controls. Close PreySense before editing the file, then restart it. Colors use `#RRGGBB` and opacity stays controlled by the existing opacity fields.
@@ -113,13 +109,13 @@ The accompanying `preysense.schema.json` lists supported fields, descriptive tit
 
 `Tuning.EnableCpuBoostTuningControl` defaults to `true` and is controlled by **Enable CPU Boost Tuning** in Tuning Settings. When enabled, every performance-mode change writes that mode's `CpuBoostMode` Windows policy (0–6), even if the policy value matches the previous mode. The per-mode dropdown remains in Tuning. Legacy per-mode `ApplyCpuBoost` flags do not gate automatic mode changes. Explicit per-game CPU boost overrides remain independent and restore the previous policy when the game session ends.
 
-GPU offset controls use independent `GpuPowerOffsetWatts` (Delta, 0–255 W), `GpuDynamicBoostWatts` (0–25 W), and `PlatformPowerOffsetWatts` (0–255 W), in 5 W steps. `ApplyGpuLimits` enables those offsets for the selected mode. The displayed nominal GPU wattage is a reference; Platform Power Offset is independent of it.
+`ApplyGpuLimits` enables `GpuPowerCapWatts` for the selected mode. On ERM4 systems, `FactoryDefaults` stores per-mode `GpuNominalPowerWatts` baselines; on non-ERM4 systems (`Erm4GpuProfilesSupported == false`), the UI defaults to the adapter's max VBIOS limit.
 
 
 Shared Mode lighting colors are stored in `Lighting.PowerModeColors`, keyed by the Acer performance-mode hex byte (`06` Eco, `00` Quiet, `01` Balanced, `04` Performance, `05` Turbo). The Lighting Settings window edits this single palette for every device set to Mode. Missing entries use the firmware colors. Returning an entry to its firmware color removes the custom override. Explicit device effects and static colors are unchanged. Older keyboard/device-local `PowerModeColors` fields are retained for file compatibility but do not override the shared palette; no migration is performed.
 
-Game tuning uses the same CPU PL1/PL2 rows, discrete Tau ladder (Off through infinity), and independent GPU Delta/Dynamic Boost/Platform Power Offset controls as the mode editor. When CPU boost tuning is globally enabled, each game applies its selected CPU boost policy and restores the prior policy on exit; the legacy per-game `ApplyCpuBoost` field no longer gates it. Existing game watt targets are still readable, while new offset edits use the three independent fields.
+Game tuning uses CPU PL1/PL2, the discrete Tau ladder, CPU boost, and an absolute GPU Power Limit in watts. The limit is stored in `GpuPowerCapWatts`.
 
 `Lighting.ModeBrightness` (0–100, default 100) is shared by all devices using Mode lighting. Their ordinary per-device brightness values remain saved for other effects. Fn keyboard brightness steps adjust this shared value when the keyboard uses Mode.
 
-The Tuning Settings master section toggles also govern game overrides. Disabled CPU limits, GPU limits, or CPU boost sections are hidden in Games and skipped during validation, snapshots, writes, and restoration. The game retains its saved selections for re-enabling later. Games has no separate GPU overclocking controls; the selected performance mode's normal overclocking policy remains authoritative.
+The Tuning Settings master section toggles also govern game overrides. Disabled CPU limits, GPU limits, or CPU boost sections are hidden in Games and skipped during validation, snapshots, writes, and restoration. The game retains its saved selections for re-enabling later.

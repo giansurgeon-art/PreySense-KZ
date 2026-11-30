@@ -173,11 +173,16 @@ namespace PreySense.Frontend.ViewModels
                 _displaySettingsDebounceCts = new CancellationTokenSource();
                 var token = _displaySettingsDebounceCts.Token;
 
-                Task.Delay(300, token).ContinueWith(async t =>
+                _ = Task.Run(async () =>
                 {
-                    if (t.IsCanceled || _disposed) return;
-                    await RefreshDisplayAndDdsStateAsync();
-                }, TaskScheduler.Default);
+                    try
+                    {
+                        await Task.Delay(300, token).ConfigureAwait(false);
+                        if (token.IsCancellationRequested || _disposed) return;
+                        await RefreshDisplayAndDdsStateAsync().ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) { }
+                });
             }
         }
 
@@ -200,15 +205,7 @@ namespace PreySense.Frontend.ViewModels
 
             var result = await Task.Run(() =>
             {
-                bool biosDiscrete = false;
-                try { biosDiscrete = _hw.IsBiosDiscreteGpuActive; } catch { }
-
-                DdsStatus? dds = null;
-                if (!biosDiscrete && _hw.IsDdsAvailable)
-                {
-                    try { dds = _hw.GetDdsStatus(); }
-                    catch (Exception ex) { AppLogger.Error($"GPU display status read failed: {ex.Message}"); }
-                }
+                var (biosDiscrete, dds) = ReadGpuDisplayState();
 
                 return (biosDiscrete, dds, display: ReadRefreshRateSnapshot());
             });
@@ -235,15 +232,15 @@ namespace PreySense.Frontend.ViewModels
                 revision != Volatile.Read(ref _gpuDisplayRevision))
                 return;
 
+            bool wasBiosDiscrete = IsBiosDiscreteGpuActive;
             IsBiosDiscreteGpuActive = result.biosDiscrete;
             if (IsBiosDiscreteGpuActive)
                 GpuMuxModeName = "dGPU Only";
 
-            if (result.dds != null)
+            if (result.dds != null || wasBiosDiscrete)
             {
                 ApplyDdsStatus(result.dds);
             }
-            NotifyGpuSelectionsChanged();
 
             ApplyRefreshRateSnapshot(result.display);
         }
@@ -409,7 +406,7 @@ namespace PreySense.Frontend.ViewModels
         public void ToggleAutoRefreshRate()
         {
             IsAutoRefreshRateEnabled = !IsAutoRefreshRateEnabled;
-            PersistSessionSettings();
+            QueuePersistSessionSettings();
             DiagnosticMessage = IsAutoRefreshRateEnabled
                 ? "Auto Refresh Rate: 60 Hz on battery, highest rate when plugged in"
                 : "Auto Refresh Rate: Disabled";
