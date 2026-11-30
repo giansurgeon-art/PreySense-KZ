@@ -52,13 +52,6 @@ namespace PreySense.Frontend.Services
 
         public PowerSourceKind GetPowerSource() => _wmi.ReadPowerSource();
 
-        public (PowerSourceKind Source, int? BatteryPercent) GetPowerStatus()
-        {
-            if (!_wmi.TryGetPowerStatus(out bool onAc, out float percent))
-                return (PowerSourceKind.Unknown, null);
-            return (_wmi.ReadPowerSource(onAc), float.IsNaN(percent) ? null : (int)percent);
-        }
-
         private TelemetrySnapshot SampleTelemetrySnapshot(TelemetryMetrics requested, bool fanOnly) =>
             TelemetryCollector.Read(requested, this, fanOnly);
 
@@ -66,6 +59,7 @@ namespace PreySense.Frontend.Services
         int? ITelemetrySources.ReadCpuTemperature() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadPackageTemperature();
         float? ITelemetrySources.ReadCpuVoltage() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadCoreVoltageVid();
         float? ITelemetrySources.ReadCpuPower() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadPackagePowerWatts();
+        ulong? ITelemetrySources.ReadCpuThrottleReasons() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadPackageThrottleReasons();
         int? ITelemetrySources.ReadRamSpeed() => _memorySpeed.Value;
         /// <summary>Display whose driving GPU the main window reports (null = built-in panel). Set by the monitor selector.</summary>
         public string? DisplayGpuTarget { get; set; }
@@ -111,13 +105,16 @@ namespace PreySense.Frontend.Services
 
         (int? Pl1Watts, int? Pl2Watts) ITelemetrySources.ReadCpuPowerLimits()
         {
-            var snap = PreySense.Core.Hardware.CpuDriverRuntime.PowerLimits?.ReadMsrPowerLimits();
-            if (snap is { Success: true } s)
-            {
-                return (s.Pl1Watts > 0 ? s.Pl1Watts : null, s.Pl2Watts > 0 ? s.Pl2Watts : null);
-            }
+            var backend = PreySense.Core.Hardware.CpuDriverRuntime.Backend;
+            var controller = PreySense.Core.Hardware.CpuDriverRuntime.PowerLimits;
+            if (backend is null || controller is null || !backend.TryReadMchbar(out ulong mchbar))
+                return default;
 
-            return default;
+            var snap = controller.ReadMmioPowerLimits(mchbar);
+            if (snap is not { Success: true })
+                return default;
+
+            return (snap.Pl1Watts > 0 ? snap.Pl1Watts : null, snap.Pl2Watts > 0 ? snap.Pl2Watts : null);
         }
 
         (int? Percent, int? UsedMb) ITelemetrySources.ReadRamUsage()
@@ -208,39 +205,6 @@ namespace PreySense.Frontend.Services
         public bool HasDdsBlockers() => NvidiaDdsService.Instance.HasBlockingApps();
         public (bool Success, string Message) SetDdsMode(DdsDisplayMode mode) => NvidiaDdsService.Instance.SetMode(mode);
 
-        public (bool Success, string Message) RestartDiscreteGpu()
-        {
-            try
-            {
-                AppLogger.Log("RestartDiscreteGpu: Initiating reboot-free dGPU power cycle via Windows PnP...");
-
-                var control = NvidiaGpuControl.Shared;
-                if (control.IsValid)
-                {
-                    control.KillGPUApps();
-                }
-
-                if (!DeviceHelper.RestartDevice("VEN_10DE"))
-                    return (false, "Windows could not restart the NVIDIA adapter.");
-                NvidiaGpuControl.RestartNVService();
-                System.Threading.Thread.Sleep(1500);
-                NvidiaDdsService.Instance.Dispose();
-                control.RefreshDevice();
-                if (NvidiaDdsService.Instance.IsAvailable && NvidiaDdsService.Instance.IsDdsSupported())
-                {
-                    var (changed, detail) = NvidiaDdsService.Instance.SetMode(DdsDisplayMode.Automatic);
-                    if (!changed) return (false, $"Adapter restarted; automatic display mode failed: {detail}");
-                }
-
-                return (true, "Discrete GPU successfully power-cycled and reinitialized without system reboot.");
-            }
-            catch (Exception ex)
-            {
-                AppLogger.Log($"RestartDiscreteGpu error: {ex.Message}");
-                return (false, $"dGPU restart failed: {ex.Message}");
-            }
-        }
-
         public bool IsRgbAvailable => _wmi.IsEnekRgbAvailable || _wmi.OemLighting.HasKeyboard;
         public System.Collections.Generic.IReadOnlyList<LightingDeviceInfo> DiscoverLightingDevices(bool refresh = false) =>
             _wmi.OemLighting.Discover(refresh: refresh);
@@ -253,16 +217,6 @@ namespace PreySense.Frontend.Services
             // The view model already resolved the shared palette for the confirmed mode.
             // Reading firmware again here can return the previous mode during a transition.
             _wmi.OemLighting.Apply(deviceId, settings);
-        }
-
-        public void SetRgbStatic(byte zone, Color color)
-        {
-            LightingEngine.StopAndWait();
-            int idx = Math.Clamp(zone - 1, 0, 3);
-            Color[] colors = new Color[4];
-            Array.Copy(_wmi.ZoneColors, colors, 4);
-            colors[idx] = color;
-            _wmi.SetZoneColors(colors, _wmi.Brightness);
         }
 
         public void SetRgbAllZones(Color z1, Color z2, Color z3, Color z4) =>
@@ -280,24 +234,6 @@ namespace PreySense.Frontend.Services
             _wmi.SetRgbMode(mode, r, g, b, brightness, speed, direction);
         }
 
-        public void SetRgbSpeed(byte speed)
-        {
-            LightingEngine.SetSpeed(speed);
-            _wmi.SetSpeed(speed);
-        }
-
-        public void SetRgbBrightness(byte brightness)
-        {
-            byte scaled = (byte)Math.Clamp((int)brightness, 0, 100);
-            LightingEngine.SetBrightness(scaled);
-            if (LightingEngine.IsRunning)
-                _wmi.NoteBrightness(scaled);
-            else
-                _wmi.SetBrightness(scaled);
-        }
-
-        public int? GetKeyboardBrightness() => _wmi.GetKeyboardBrightness();
-
         public bool IsCoverLightingAvailable => _wmi.IsCoverLogoHidAvailable;
         public void SetCoverLogoLighting(int mode, Color color, byte brightness, byte speed, bool enabled = true)
         {
@@ -306,9 +242,6 @@ namespace PreySense.Frontend.Services
 
         // WMI / platform system controls
         public bool TryGetLcdOverdrive(out bool enabled) => _wmi.TryGetLcdOverdrive(out enabled);
-        public bool GetLcdOverdrive() => TryGetLcdOverdrive(out bool enabled)
-            ? enabled
-            : throw new NotSupportedException("LCD overdrive state is unavailable for this internal panel.");
         public bool SetLcdOverdrive(bool enable)
         {
             return _wmi.SetLcdOverdrive(enable);

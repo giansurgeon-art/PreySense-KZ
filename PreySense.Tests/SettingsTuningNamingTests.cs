@@ -37,7 +37,7 @@ public class SettingsTuningNamingTests
     public void SettingsTitlesNeverRepeatAWord(string language)
     {
         var table = UiText.For(language)!;
-        foreach (string key in new[] { "Tuning Settings", "Fan Settings", "Game Settings", "Lighting Settings", "App settings" })
+        foreach (string key in new[] { "Tuning Settings", "Fan Settings", "Lighting Settings", "App settings" })
         {
             Assert.IsTrue(table.TryGetValue(key, out string? text), $"{language}: missing \"{key}\".");
             var stems = text!.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3).Select(Stem).ToList();

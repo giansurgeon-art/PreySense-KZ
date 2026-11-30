@@ -10,12 +10,12 @@ Personal fork of [PreySense](https://github.com/hammadzaigham/PreySense) for the
 Quiet, Eco, Balanced, Performance, and Turbo with one-click switching. Source profiles can differ for AC and battery. The Predator key (beside Num Lock) shows or hides the app; hold it and press 1-5 to jump modes. The chassis Mode / Turbo key still cycles modes.
 
 ### Hardware tuning
-Per-mode CPU and GPU power through the bundled **PreySenseDriver**:
+Per-mode CPU and GPU power through the bundled **PreySenseDriver** and NVIDIA user-mode driver (`NVAPI` / `NVPCF`):
 - CPU PL1, PL2, Tau, and CPU Boost
-- GPU Delta, Dynamic Boost, and platform power offset
-- Optional global PROCHOT offset
+- GPU Power Limit in watts (via NVIDIA `NVAPI`/`NVPCF`, defaulting to ERM4 per-mode baselines or max VBIOS limit on non-ERM4 systems, with external override warnings)
 - Factory calibration stored in `preysense.json`, with Reset to captured defaults
 - Apply for a live test, Save to persist; saved profiles follow mode changes, startup, and resume once factory defaults are ready
+- One-shot CLI support (`--tune` with `--pl1`, `--pl2`, `--tau`, `--gpu-power-limit`, `--clear-gpu-power-limit`, plus `--help`/`-h`/`-?`, `--version`, and `--minimized`/`--hidden`/`--tray`)
 
 ### GPU and display
 - GPU modes: Auto, Optimus, Advanced Optimus, and dGPU Only
@@ -30,9 +30,6 @@ The PHN16-73 keyboard backlight timeout is adjustable in 10-second steps up to t
 
 ### Overlay
 Always-on-top telemetry with selectable CPU/GPU metrics, optional graphs, FPS, GPU Clock, CPU Active Clock, and CPU Effective Clock, and CPU VID when the driver can read it.
-
-### Game streaming
-The modified RubyLight preview adds live telemetry, performance modes and Auto, Custom, and Max fan control to its couch menu. See the [streaming setup](docs/streaming-control.md).
 
 ### Game profiles
 Opt-in foreground game detection (`Games`) maps executables to a performance mode and optional CPU/GPU tuning overrides, restoring the prior mode and limits when the game exits.

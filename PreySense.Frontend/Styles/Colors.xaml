@@ -68,6 +68,8 @@
   <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
   <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
   <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+  <!-- Subtle veil over the window surface (scrollbar track, overlay editor cells); ThemeManager sets it per theme. -->
+  <SolidColorBrush x:Key="SurfaceOverlayLightBrush" Color="#14FFFFFF" />
   <SolidColorBrush x:Key="TransparentBrush" Color="{StaticResource TransparentColor}" />
   <SolidColorBrush x:Key="TextOnAccentBrush" Color="{StaticResource TextOnAccentColor}" />
   <SolidColorBrush x:Key="ControlTrackBrush" Color="{StaticResource ControlTrackColor}" />
