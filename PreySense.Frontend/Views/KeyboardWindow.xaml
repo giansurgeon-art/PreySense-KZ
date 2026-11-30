@@ -77,7 +77,7 @@
                         Visibility="{Binding ShowLightingDeviceTabs, Converter={StaticResource BoolToVis}}">
                     <ListBox ItemsSource="{Binding LightingDevices}" SelectedItem="{Binding SelectedLightingDevice, Mode=TwoWay}"
                              SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="0"
-                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Rows="1" Columns="{Binding DataContext.LightingDeviceTabColumns, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
@@ -605,8 +605,17 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource OriginalSectionPanelStyle}"
-                            Visibility="{Binding HasDeviceLightingSpeed, Converter={StaticResource BoolToVis}}">
+                    <Border>
+                        <Border.Style>
+                            <!-- Hidden while a synced Mode Key follows the keyboard (same as Cover Logo). -->
+                            <Style TargetType="Border" BasedOn="{StaticResource OriginalSectionPanelStyle}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasDeviceLightingSpeed}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsModeKeySyncWithKeyboard}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <StackPanel>
                             <Grid Style="{StaticResource OriginalSectionTitlePanelStyle}" Margin="0,0,0,2">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -621,7 +630,14 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource OriginalSectionPanelStyle}">
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource OriginalSectionPanelStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsModeKeySyncWithKeyboard}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <StackPanel>
                             <Grid Margin="0,0,0,8" Visibility="{Binding HasDeviceLightingDirection, Converter={StaticResource BoolToVis}}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

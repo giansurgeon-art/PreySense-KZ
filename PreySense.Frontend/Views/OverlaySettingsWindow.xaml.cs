@@ -73,6 +73,9 @@ public partial class OverlaySettingsWindow : Window
         SwitchShowLabels.IsChecked = overlay.ShowLabels;
         SwitchShowLabels.Visibility = overlay.Orientation == OverlayOrientation.Vertical
             ? Visibility.Visible : Visibility.Collapsed;
+        SwitchSingleRow.IsChecked = overlay.SingleRow;
+        SwitchSingleRow.Visibility = overlay.Orientation == OverlayOrientation.Horizontal
+            ? Visibility.Visible : Visibility.Collapsed;
         int entryGap = Math.Clamp(overlay.EntryGapPixels, 0, 24);
         SliderEntryGap.Value = entryGap;
         SliderEntryGap.ValueText = $"{entryGap} px";
@@ -151,6 +154,8 @@ public partial class OverlaySettingsWindow : Window
         var orientation = (OverlayOrientation)DropdownOrientation.SelectedIndex;
         SwitchShowLabels.Visibility = orientation == OverlayOrientation.Vertical
             ? Visibility.Visible : Visibility.Collapsed;
+        SwitchSingleRow.Visibility = orientation == OverlayOrientation.Horizontal
+            ? Visibility.Visible : Visibility.Collapsed;
         _isInitializing = true;
         try { SwitchShowHeaders.IsChecked = orientation == OverlayOrientation.Horizontal; }
         finally { _isInitializing = false; }
@@ -191,6 +196,14 @@ public partial class OverlaySettingsWindow : Window
         bool showLabels = SwitchShowLabels.IsChecked == true;
         _ = QueueSetting("showLabels", () => ConfigurationService.Instance.Update(config =>
             config.Overlay.ShowLabels = showLabels));
+    }
+
+    private void SingleRow_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing) return;
+        bool singleRow = SwitchSingleRow.IsChecked == true;
+        _ = QueueSetting("singleRow", () => ConfigurationService.Instance.Update(config =>
+            config.Overlay.SingleRow = singleRow));
     }
 
     private void ShowHeaders_Changed(object sender, RoutedEventArgs e)

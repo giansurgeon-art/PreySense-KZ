@@ -48,7 +48,16 @@ namespace PreySense.Overlay
                 int topY = metricsOriginY + padY + innerPadY + 2;
                 int textY = topY + (int)Math.Round(sc);
 
-                if (showFps)
+                if (showFps && layout.CompactFps)
+                {
+                    // Single strip: FPS reads like the other values ("144 FPS"), centered in its panel.
+                    var fpsText = (CompactFpsText(), "FPS");
+                    Rectangle panel = layout.FpsPanelRect;
+                    float fpsW = MeasureOrDrawMetric(g, fpsText);
+                    int fpsTextY = panel.Top + (textY - metricsOriginY) + (panel.Height - layout.TextPanelRect.Height) / 2;
+                    MeasureOrDrawMetric(g, fpsText, _gpuBrush, new PointF(panel.Left + (panel.Width - fpsW) / 2f, fpsTextY));
+                }
+                else if (showFps)
                 {
                     using var glyphs = CreateFpsGlyphs(fpsBold);
                     RectangleF bounds = glyphs.GetBounds();
@@ -69,28 +78,17 @@ namespace PreySense.Overlay
                     curX += layout.ColWidths[c];
                 }
 
-                // Headers: CPU/GPU (vertical header chips / horizontal row prefixes).
-                // Labels: metric short names — always drawn in vertical orientation.
-                if (layout.ShowHeaders && layout.VerticalLayout)
+                // Headers: CPU/GPU (vertical column titles / horizontal group prefixes).
+                // Vertical titles and labels are secondary text, so the values stay the brightest thing.
+                foreach (var header in layout.Headers)
                 {
-                    for (int c = 0; c < layout.ColWidths.Length; c++)
-                    {
-                        bool hasCpu = false, hasGpu = false;
-                        foreach (var cell in layout.Cells)
-                        {
-                            if (cell.Col != c) continue;
-                            var (m, isGpu) = ResolveSlotMetric(cell.Slot);
-                            if (m == "None") continue;
-                            if (isGpu) hasGpu = true;
-                            else hasCpu = true;
-                        }
-                        string? header = hasCpu && !hasGpu ? "CPU" : hasGpu && !hasCpu ? "GPU" : null;
-                        if (header is null) continue;
-                        float headerW = g.MeasureString(header, font, 1000, sf).Width;
-                        float headerX = colXOffsets[c] + (layout.ValueWidths[c] - headerW) / 2f;
-                        g.DrawString(header, font, hasCpu ? _cpuBrush : _gpuBrush, new PointF(headerX, textY), sf);
-                    }
+                    var brush = layout.VerticalLayout
+                        ? (header.IsGpu ? _gpuMutedBrush : _cpuMutedBrush)
+                        : (header.IsGpu ? _gpuBrush : _cpuBrush);
+                    g.DrawString(header.Text, font, brush, new PointF(header.X, textY + header.OffsetY), sf);
                 }
+                if (!layout.Divider.IsEmpty)
+                    g.FillRectangle(_dividerBrush, layout.Divider);
 
                 if (layout.ShowLabels)
                 {
@@ -108,37 +106,12 @@ namespace PreySense.Overlay
                             break;
                         }
                         if (string.IsNullOrEmpty(metricLabel)) continue;
-                        int bandTextY = textY + layout.RowOffsets[r];
-                        float labelW = g.MeasureString(metricLabel, font, 1000, sf).Width;
-                        // Vertical chips: content width = columnsStartX - leftX - side pads - cross-gap.
-                        int padsX = S(sc, BasePadX) + S(sc, BaseInnerPadX);
-                        float labelContentW = Math.Max(labelW, columnsStartX - leftX - 2 * padsX - S(sc, 6));
-                        float labelX = leftX + (labelContentW - labelW) / 2f;
-                        g.DrawString(metricLabel, font, metricIsGpu ? _gpuBrush : _cpuBrush, new PointF(labelX, bandTextY), sf);
-                    }
-                }
-                else if (layout.ShowHeaders && !layout.VerticalLayout)
-                {
-                    for (int r = 0; r < rowCount; r++)
-                    {
-                        bool hasCpu = false, hasGpu = false;
-                        foreach (var cell in layout.Cells)
-                        {
-                            if (cell.Row != r) continue;
-                            var (m, isGpu) = ResolveSlotMetric(cell.Slot);
-                            if (m == "None") continue;
-                            if (isGpu) hasGpu = true;
-                            else hasCpu = true;
-                        }
-                        int bandTextY = textY + layout.RowOffsets[r];
-                        if (hasCpu && !hasGpu)
-                            g.DrawString("CPU", font, _cpuBrush, new PointF(leftX, bandTextY), sf);
-                        else if (hasGpu && !hasCpu)
-                            g.DrawString("GPU", font, _gpuBrush, new PointF(leftX, bandTextY), sf);
+                        g.DrawString(metricLabel, font, metricIsGpu ? _gpuMutedBrush : _cpuMutedBrush,
+                            new PointF(leftX, textY + layout.RowOffsets[r]), sf);
                     }
                 }
 
-                // Metric values: centered in vertical chips, left-aligned in horizontal columns.
+                // Metric values: right-aligned in vertical columns, left-aligned in horizontal columns.
                 foreach (var cell in layout.Cells)
                 {
                     int bandOffsetY = layout.RowOffsets[cell.Row];
@@ -151,7 +124,7 @@ namespace PreySense.Overlay
                     if (layout.VerticalLayout)
                     {
                         float valueW = MeasureOrDrawMetric(g, metricText);
-                        drawX = cellX + (layout.ValueWidths[cell.Col] - valueW) / 2f;
+                        drawX = cellX + layout.ValueWidths[cell.Col] - valueW;
                     }
                     MeasureOrDrawMetric(g, metricText, brush, new PointF(drawX, bandTextY));
                     if (!layout.VerticalLayout && HasGraph(cell))
@@ -165,17 +138,8 @@ namespace PreySense.Overlay
                     }
                 }
 
-                if (layout.VerticalLayout)
-                {
-                    foreach (var row in layout.Cells.Where(HasGraph).GroupBy(cell => cell.Row))
-                    {
-                        int graphY = metricsOriginY + layout.RowOffsets[row.Key]
-                            + S(sc, BaseLineHeight) + 2 * padY + layout.EntryGap;
-                        var graphBounds = new Rectangle(layout.TextPanelRect.Left, graphY,
-                            layout.TextPanelRect.Width, S(sc, GraphHeight));
-                        DrawGraph(g, graphBounds, row, fillBrush, sc);
-                    }
-                }
+                foreach (var strip in layout.GraphStrips)
+                    DrawGraph(g, strip.Bounds, layout.Cells.Where(cell => cell.Row == strip.Row && HasGraph(cell)), fillBrush, sc);
             }
         }
 

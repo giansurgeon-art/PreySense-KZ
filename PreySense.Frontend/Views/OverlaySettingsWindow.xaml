@@ -104,6 +104,12 @@
                                 <ComboBoxItem Content="Vertical"/>
                             </controls:SettingDropdownRow>
 
+                            <!-- Horizontal only: GPU group beside the CPU group in one strip -->
+                            <controls:SettingSwitchRow x:Name="SwitchSingleRow"
+                                                       Title="Single Row"
+                                                       ToggleButton.Checked="SingleRow_Changed"
+                                                       ToggleButton.Unchecked="SingleRow_Changed"/>
+
                             <!-- Show FPS Counter -->
                             <Grid Margin="{StaticResource StandardRowMargin}">
                                 <Grid.ColumnDefinitions>

@@ -32,6 +32,11 @@ internal static partial class UiText
         Spanish["Apply CPU boost"] = "Aplicar boost de CPU";
         French["Apply CPU boost"] = "Appliquer le boost CPU";
         Turkish["Apply CPU boost"] = "CPU boost uygula";
+        Chinese["Single Row"] = "单行显示";
+        Hindi["Single Row"] = "एक पंक्ति";
+        Spanish["Single Row"] = "Una sola fila";
+        French["Single Row"] = "Une seule ligne";
+        Turkish["Single Row"] = "Tek Satır";
 
         string[] extraKeys =
         [

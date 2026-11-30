@@ -27,6 +27,11 @@ public partial class HardwareOverlay
 
     private readonly record struct GridCell(int Slot, int Row, int Col);
 
+    /// <summary>A CPU/GPU device name drawn at X, offset from the first text line by OffsetY.</summary>
+    private readonly record struct DeviceHeader(string Text, bool IsGpu, float X, int OffsetY);
+
+    private readonly record struct GraphStrip(int Row, Rectangle Bounds);
+
     private readonly record struct OverlayLayoutMetrics(
         int PadY, int InnerPadY, int EntryGap, int[] RowOffsets, int[] ValueWidths,
         bool ShowFps, bool ShowHeaders, bool ShowLabels, bool VerticalLayout,
@@ -36,7 +41,9 @@ public partial class HardwareOverlay
         int SlotsPerRow, int RowCount, int LeftX, int ColumnsStartX,
         int DeviceHeaderHeight, int MetricsOriginY,
         Rectangle FpsPanelRect,
-        Rectangle TextPanelRect, List<Rectangle> TextPanelRects, int Width, int Height)
+        Rectangle TextPanelRect, List<Rectangle> TextPanelRects, int Width, int Height,
+        List<DeviceHeader> Headers, List<GraphStrip> GraphStrips, Rectangle Divider,
+        bool SingleRow, bool CompactFps)
     {
         public bool SeparateFpsPanel => SeparateFpsColumn && FpsPanelRect.Width > 0 && FpsPanelRect.Height > 0;
     }
@@ -49,6 +56,22 @@ public partial class HardwareOverlay
         string gpu = _columnGpu[slot];
         return (!string.IsNullOrEmpty(gpu) && gpu != "None") ? (gpu, true) : ("None", false);
     }
+
+    /// <summary>"CPU" or "GPU" when every metric in <paramref name="cells"/> belongs to one device; otherwise null.</summary>
+    private (string Text, bool IsGpu)? DeviceOf(IEnumerable<GridCell> cells)
+    {
+        bool hasCpu = false, hasGpu = false;
+        foreach (var cell in cells)
+        {
+            var (metric, isGpu) = ResolveSlotMetric(cell.Slot);
+            if (metric == "None") continue;
+            if (isGpu) hasGpu = true;
+            else hasCpu = true;
+        }
+        return hasCpu && !hasGpu ? ("CPU", false) : hasGpu && !hasCpu ? ("GPU", true) : null;
+    }
+
+    private string CompactFpsText() => _currentFps.ToString();
 
     private OverlayLayoutMetrics ComputeOverlayLayout(float sc)
     {
@@ -87,23 +110,44 @@ public partial class HardwareOverlay
             if (c > maxCol) maxCol = c;
         }
 
+        // Single row: the GPU band moves beside the CPU band, as a second group after a gap.
+        bool singleRow = !verticalLayout && _singleRow && maxRow == 1 && cells.Exists(cell => cell.Row == 0);
+        int splitCol = 0;
+        if (singleRow)
+        {
+            splitCol = maxCol + 1;
+            for (int i = 0; i < cells.Count; i++)
+                if (cells[i].Row == 1)
+                    cells[i] = cells[i] with { Row = 0, Col = cells[i].Col + splitCol };
+            maxRow = 0;
+            maxCol = cells.Max(cell => cell.Col);
+        }
+
         int rowCount = active.Count == 0 ? 0 : maxRow + 1;
         int gridCols = active.Count == 0 ? 0 : maxCol + 1;
-        if (useExplicitGrid) slotsPerRow = Math.Max(1, gridCols);
+        if (useExplicitGrid || singleRow) slotsPerRow = Math.Max(1, gridCols);
+        // In a single strip the FPS counter is one line of text, so the strip stays one line tall.
+        bool compactFps = singleRow && showFps;
         int fpsColW = 0;
         int fpsContentH = 0;
-        if (showFps)
+        int rowPanelH = padY * 2 + innerH;
+        if (showFps && !compactFps)
         {
             using var glyphs = CreateFpsGlyphs(_fpsBold!);
             RectangleF glyphBounds = glyphs.GetBounds();
             fpsColW = (int)Math.Ceiling(glyphBounds.Width) + S(sc, 8);
             fpsContentH = (int)Math.Ceiling(glyphBounds.Height) + 2 * (padY + innerPadY);
         }
-        int rowPanelH = padY * 2 + innerH;
+        else if (compactFps)
+        {
+            fpsContentH = rowPanelH;
+        }
         // Headers = CPU/GPU device names; labels = metric short names (optional in vertical).
         // Gap is orientation-axis only: vertical between header/rows, horizontal between columns.
         bool showMetricLabels = verticalLayout && _showLabels;
-        int crossGap = S(sc, 6); // fixed spacing on the non-Gap axis
+        // Vertical draws one card: rows sit closer than the header, and the card gets a little air.
+        int cardPadY = verticalLayout ? S(sc, 3) : 0;
+        int rowGap = verticalLayout ? entryGap / 2 : bandGap;
         int deviceHeaderH = verticalLayout && _showHeaders && cells.Count > 0 ? rowPanelH + bandGap : 0;
         var graphCells = cells.Where(HasGraph).ToList();
         int graphRowHeight = S(sc, GraphHeight) + entryGap;
@@ -111,28 +155,33 @@ public partial class HardwareOverlay
         if (verticalLayout)
             foreach (var cell in graphCells) rowHasGraph[cell.Row] = true;
         var rowOffsets = new int[rowCount];
-        int textPanelH = deviceHeaderH;
+        int textPanelH = cardPadY + deviceHeaderH;
         for (int r = 0; r < rowCount; r++)
         {
             rowOffsets[r] = textPanelH;
             textPanelH += rowPanelH + (rowHasGraph[r] ? graphRowHeight : 0);
-            if (r < rowCount - 1) textPanelH += bandGap;
+            if (r < rowCount - 1) textPanelH += rowGap;
         }
+        textPanelH += cardPadY;
 
         int[] colWidths = new int[gridCols];
         int[] valueWidths = new int[gridCols];
-        // Horizontal: Gap spaces columns. Vertical: Gap spaces rows; columns use a fixed cross gap.
-        int cellGap = verticalLayout ? crossGap : entryGap;
+        // Horizontal: Gap spaces columns. Vertical: Gap spaces rows; columns use a fixed gap.
+        int columnGap = S(sc, 10);
+        int cellGap = verticalLayout ? columnGap : entryGap;
 
         int padsX = padX + innerPadX;
+        int deviceWidth;
+        var format = StringFormat.GenericTypographic;
         lock (MeasureLock)
         {
             Graphics graphics = GetMeasureGraphics();
-            var format = StringFormat.GenericTypographic;
             int DeviceWidth(string device) => (int)Math.Ceiling(graphics.MeasureString(device, _font!, 1000, format).Width);
-            int deviceWidth = _showHeaders ? Math.Max(DeviceWidth("CPU"), DeviceWidth("GPU")) : 0;
+            deviceWidth = _showHeaders ? Math.Max(DeviceWidth("CPU"), DeviceWidth("GPU")) : 0;
             if (_showHeaders && !verticalLayout && cells.Count > 0)
                 labelColW = deviceWidth;
+            if (compactFps)
+                fpsColW = (int)Math.Ceiling(MeasureOrDrawMetric(graphics, (CompactFpsText(), "FPS")));
 
             foreach (var cell in cells)
             {
@@ -161,36 +210,38 @@ public partial class HardwareOverlay
         int fpsPanelWidth = fpsColW + 2 * padsX;
         int metricsOriginX = separateFpsColumn && rowCount > 0 ? fpsPanelWidth + panelGap : 0;
 
-        int leftX;
+        int leftX = metricsOriginX + padsX;
         int columnsStartX;
         int metricsContentW;
+        int groupStartX = 0; // single row: left edge of the GPU group's panel
         if (verticalLayout)
         {
-            // Per-metric chips: label panel + one panel per value column, with fixed cross-gaps.
-            int labelPanelW = labelColW > 0 ? labelColW + 2 * padsX : 0;
-            int x = metricsOriginX;
-            leftX = labelPanelW > 0 ? x + padsX : x + padsX;
-            if (labelPanelW > 0) x += labelPanelW + crossGap;
-            columnsStartX = x + padsX;
+            // One card: label column, then value columns separated by a fixed column gap.
+            columnsStartX = leftX + (labelColW > 0 ? labelColW + columnGap : 0);
+            int totalColsWidth = 0;
             for (int c = 0; c < gridCols; c++)
             {
-                colWidths[c] = valueWidths[c] + 2 * padsX + (c < gridCols - 1 ? crossGap : 0);
+                colWidths[c] = valueWidths[c] + (c < gridCols - 1 ? columnGap : 0);
+                totalColsWidth += colWidths[c];
             }
-            metricsContentW = (labelPanelW > 0 ? labelPanelW + crossGap : 0);
-            for (int c = 0; c < gridCols; c++)
-                metricsContentW += valueWidths[c] + 2 * padsX + (c < gridCols - 1 ? crossGap : 0);
+            metricsContentW = (columnsStartX - metricsOriginX) + totalColsWidth + padsX;
         }
         else
         {
             if (labelColW > 0) labelColW += entryGap;
             int totalColsWidth = 0;
+            int groupBreak = 2 * padsX + panelGap + labelColW;
             for (int c = 0; c < gridCols; c++)
             {
-                colWidths[c] = valueWidths[c] + (c < gridCols - 1 && valueWidths[c] > 0 ? cellGap : 0)
-                    + (inlineGraphColumns[c] ? S(sc, GraphWidth) + entryGap : 0);
+                bool groupEnd = singleRow && c == splitCol - 1;
+                colWidths[c] = valueWidths[c]
+                    + (!groupEnd && c < gridCols - 1 && valueWidths[c] > 0 ? cellGap : 0)
+                    + (inlineGraphColumns[c] ? S(sc, GraphWidth) + entryGap : 0)
+                    + (groupEnd ? groupBreak : 0);
                 totalColsWidth += colWidths[c];
+                if (groupEnd)
+                    groupStartX = leftX + labelColW + totalColsWidth - padsX - labelColW;
             }
-            leftX = metricsOriginX + padsX;
             columnsStartX = leftX + labelColW;
             metricsContentW = (columnsStartX - metricsOriginX) + totalColsWidth + padsX;
         }
@@ -218,44 +269,70 @@ public partial class HardwareOverlay
         }
 
         var textPanelRects = new List<Rectangle>();
+        var headers = new List<DeviceHeader>();
+        var graphStrips = new List<GraphStrip>();
+        var divider = Rectangle.Empty;
         if (verticalLayout)
         {
-            int labelPanelW = labelColW > 0 ? labelColW + 2 * padsX : 0;
-            // One header chip per device column, centered over values.
+            if (rowCount > 0)
+                textPanelRects.Add(textPanelRect);
+
+            int[] colX = new int[gridCols];
+            for (int c = 0, x = columnsStartX; c < gridCols; x += colWidths[c], c++)
+                colX[c] = x;
+
             if (deviceHeaderH > 0)
             {
-                int hx = metricsOriginX + (labelPanelW > 0 ? labelPanelW + crossGap : 0);
-                for (int c = 0; c < gridCols; c++)
+                lock (MeasureLock)
                 {
-                    int panelW = valueWidths[c] + 2 * padsX;
-                    textPanelRects.Add(new Rectangle(hx, metricsTop, panelW, rowPanelH));
-                    hx += panelW + crossGap;
+                    Graphics graphics = GetMeasureGraphics();
+                    for (int c = 0; c < gridCols; c++)
+                    {
+                        if (DeviceOf(cells.Where(cell => cell.Col == c)) is not { } device) continue;
+                        float w = graphics.MeasureString(device.Text, _font!, 1000, format).Width;
+                        // Right-aligned like the values below it.
+                        headers.Add(new(device.Text, device.IsGpu, colX[c] + valueWidths[c] - w, cardPadY));
+                    }
+                }
+                if (rowCount > 0)
+                {
+                    int thickness = Math.Max(1, (int)Math.Round(sc / 2));
+                    int dividerY = metricsTop + rowOffsets[0] - bandGap / 2 - thickness / 2;
+                    divider = new Rectangle(leftX, dividerY, metricsContentW - 2 * padsX, thickness);
                 }
             }
-            // Label chips (one per metric row) + one chip per metric value.
-            for (int r = 0; r < rowCount; r++)
+
+            int graphInsetX = Math.Max(1, padsX / 2);
+            foreach (var row in graphCells.Select(cell => cell.Row).Distinct())
             {
-                int rowY = metricsTop + rowOffsets[r];
-                if (labelPanelW > 0)
-                    textPanelRects.Add(new Rectangle(metricsOriginX, rowY, labelPanelW, rowPanelH));
-                int mx = metricsOriginX + (labelPanelW > 0 ? labelPanelW + crossGap : 0);
-                for (int c = 0; c < gridCols; c++)
-                {
-                    bool colHasMetric = cells.Exists(cell => cell.Row == r && cell.Col == c);
-                    int panelW = valueWidths[c] + 2 * padsX;
-                    if (colHasMetric)
-                        textPanelRects.Add(new Rectangle(mx, rowY, panelW, rowPanelH));
-                    mx += panelW + crossGap;
-                }
+                // The next row's text sits below its own top padding, so lean the strip toward the row above.
+                int graphY = metricsTop + rowOffsets[row] + rowPanelH + entryGap / 4;
+                graphStrips.Add(new(row, new Rectangle(metricsOriginX + graphInsetX, graphY,
+                    metricsContentW - 2 * graphInsetX, S(sc, GraphHeight))));
+            }
+        }
+        else if (singleRow)
+        {
+            int cpuRight = groupStartX - panelGap;
+            textPanelRects.Add(new Rectangle(metricsOriginX, metricsTop, cpuRight - metricsOriginX, textPanelH));
+            textPanelRects.Add(new Rectangle(groupStartX, metricsTop, textPanelW - groupStartX, textPanelH));
+            if (_showHeaders)
+            {
+                if (DeviceOf(cells.Where(cell => cell.Col < splitCol)) is { } cpu)
+                    headers.Add(new(cpu.Text, cpu.IsGpu, leftX, 0));
+                if (DeviceOf(cells.Where(cell => cell.Col >= splitCol)) is { } gpu)
+                    headers.Add(new(gpu.Text, gpu.IsGpu, groupStartX + padsX, 0));
             }
         }
         else
         {
-            if (deviceHeaderH > 0)
-                textPanelRects.Add(new Rectangle(metricsOriginX, metricsTop, metricsContentW, rowPanelH));
             for (int r = 0; r < rowCount; r++)
+            {
                 textPanelRects.Add(new Rectangle(metricsOriginX, metricsTop + rowOffsets[r], metricsContentW,
                     rowPanelH + (rowHasGraph[r] ? graphRowHeight : 0)));
+                if (_showHeaders && DeviceOf(cells.Where(cell => cell.Row == r)) is { } device)
+                    headers.Add(new(device.Text, device.IsGpu, leftX, rowOffsets[r]));
+            }
         }
 
         int totalW = Math.Max(1, Math.Max(textPanelW, fpsPanelRect.Right));
@@ -264,7 +341,8 @@ public partial class HardwareOverlay
         return new(padY, innerPadY, entryGap, rowOffsets, valueWidths,
             showFps, _showHeaders, showMetricLabels, verticalLayout, showFps, cells,
             colWidths, slotsPerRow, rowCount, leftX, columnsStartX, deviceHeaderH, metricsTop,
-            fpsPanelRect, textPanelRect, textPanelRects, totalW, totalH);
+            fpsPanelRect, textPanelRect, textPanelRects, totalW, totalH,
+            headers, graphStrips, divider, singleRow, compactFps);
     }
 
     public Size CalculateOverlaySize(int scalePercent)

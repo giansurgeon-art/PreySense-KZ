@@ -119,6 +119,7 @@ public partial class HardwareOverlay
             _showLabels = config.ShowLabels;
             _entryGapPixels = Math.Clamp(config.EntryGapPixels, 0, 24);
             _orientation = config.Orientation;
+            _singleRow = config.SingleRow;
             int coupledCount = Math.Clamp(config.Slots?.Count ?? config.Columns, 1, OverlayConfig.MaxMetricSlots);
             int deviceBands = (showCpu ? 1 : 0) + (showGpu ? 1 : 0);
             _columns = config.Orientation == OverlayOrientation.Horizontal

@@ -53,6 +53,10 @@ namespace PreySense.Overlay
         private SolidBrush _bgBrush = new(Color.FromArgb(100, 0, 0, 0));
         private SolidBrush _gpuBrush = new(DefaultGpuColor);
         private SolidBrush _cpuBrush = new(DefaultCpuColor);
+        // Secondary text (vertical headers/labels) and the header divider, derived from the text colors.
+        private readonly SolidBrush _cpuMutedBrush = new(Color.FromArgb(150, DefaultCpuColor));
+        private readonly SolidBrush _gpuMutedBrush = new(Color.FromArgb(150, DefaultGpuColor));
+        private readonly SolidBrush _dividerBrush = new(Color.FromArgb(46, DefaultCpuColor));
         private readonly GraphicsPath _clipPath = new();
 
         private float _lastScale = 0f;
@@ -91,6 +95,7 @@ namespace PreySense.Overlay
         private bool _showLabels = true;
         private int _entryGapPixels = 6;
         private OverlayOrientation _orientation = OverlayOrientation.Horizontal;
+        private bool _singleRow;
         private int _columns = 1;
         private PreySense.Core.Services.TelemetryMetrics _selectedMetrics;
 
@@ -384,6 +389,7 @@ namespace PreySense.Overlay
             {
                 StopOverlay();
                 _bgBrush.Dispose(); _cpuBrush.Dispose(); _gpuBrush.Dispose(); _dragBgBrush.Dispose();
+                _cpuMutedBrush.Dispose(); _gpuMutedBrush.Dispose(); _dividerBrush.Dispose();
                 _clipPath.Dispose();
             }
             base.Dispose(disposing);

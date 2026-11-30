@@ -150,14 +150,17 @@ public class OverlayAppearanceTests
             "Vertical orientation shows metric labels by default.");
         Assert.IsGreaterThan(0, (int)layoutType.GetProperty("DeviceHeaderHeight")!.GetValue(withHeaders)!);
         var panels = (List<Rectangle>)layoutType.GetProperty("TextPanelRects")!.GetValue(withHeaders)!;
-        // 2 header chips + 2 label chips + 4 metric chips
-        Assert.HasCount(8, panels);
-        Assert.IsGreaterThan(
-            ((Rectangle)layoutType.GetProperty("TextPanelRect")!.GetValue(withHeaders)!).Left,
-            panels[0].Left,
-            "Header chips start at value columns, not over the label column.");
-        // Metric chips on the same row are separate (not one shared row background).
-        Assert.IsGreaterThan(panels[3].Right, panels[4].Left);
+        // One card holds the header row, the labels and every value.
+        Assert.HasCount(1, panels);
+        Assert.AreEqual((Rectangle)layoutType.GetProperty("TextPanelRect")!.GetValue(withHeaders)!, panels[0]);
+        int columnsStart = (int)layoutType.GetProperty("ColumnsStartX")!.GetValue(withHeaders)!;
+        var headers = (System.Collections.IList)layoutType.GetProperty("Headers")!.GetValue(withHeaders)!;
+        Assert.HasCount(2, headers);
+        foreach (object header in headers)
+            Assert.IsGreaterThanOrEqualTo(columnsStart, (float)header.GetType().GetProperty("X")!.GetValue(header)!,
+                "Headers sit over the value columns, not over the label column.");
+        Assert.IsFalse(((Rectangle)layoutType.GetProperty("Divider")!.GetValue(withHeaders)!).IsEmpty,
+            "A divider separates the header row from the metrics.");
 
         typeof(HardwareOverlay).GetField("_showHeaders", flags)!.SetValue(overlay, false);
         object layout = compute.Invoke(overlay, [2.0f])!;
@@ -165,12 +168,16 @@ public class OverlayAppearanceTests
         Assert.IsTrue((bool)layoutType.GetProperty("ShowLabels")!.GetValue(layout)!,
             "Labels stay on in vertical even when headers are hidden.");
         Assert.AreEqual(0, (int)layoutType.GetProperty("DeviceHeaderHeight")!.GetValue(layout)!);
-        Assert.HasCount(6, (List<Rectangle>)layoutType.GetProperty("TextPanelRects")!.GetValue(layout)!);
+        Assert.HasCount(1, (List<Rectangle>)layoutType.GetProperty("TextPanelRects")!.GetValue(layout)!);
+        Assert.IsTrue(((Rectangle)layoutType.GetProperty("Divider")!.GetValue(layout)!).IsEmpty);
+        int widthWithLabels = ((Rectangle)layoutType.GetProperty("TextPanelRect")!.GetValue(layout)!).Width;
 
         typeof(HardwareOverlay).GetField("_showLabels", flags)!.SetValue(overlay, false);
         object withoutLabels = compute.Invoke(overlay, [2.0f])!;
         Assert.IsFalse((bool)layoutType.GetProperty("ShowLabels")!.GetValue(withoutLabels)!);
-        Assert.HasCount(4, (List<Rectangle>)layoutType.GetProperty("TextPanelRects")!.GetValue(withoutLabels)!);
+        Assert.IsLessThan(widthWithLabels,
+            ((Rectangle)layoutType.GetProperty("TextPanelRect")!.GetValue(withoutLabels)!).Width,
+            "Hiding labels removes the label column.");
 
         var descLabel = typeof(HardwareOverlay).GetMethod("DescriptiveLabel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         Assert.AreEqual("Tmp", (string)descLabel.Invoke(null, ["Temperature", false])!);
@@ -333,6 +340,8 @@ public class OverlayAppearanceTests
         Assert.Contains("x:Name=\"SwitchShowGpuMetrics\"", settingsXaml);
         Assert.Contains("x:Name=\"SwitchShowHeaders\"", settingsXaml);
         Assert.Contains("SwitchShowLabels", settingsXaml);
+        Assert.Contains("x:Name=\"SwitchSingleRow\"", settingsXaml);
+        Assert.Contains("Overlay.SingleRow", settingsCs);
         Assert.Contains("ShowLabels", settingsCs);
         Assert.Contains("ShowCpuMetrics", settingsCs);
         Assert.Contains("ShowGpuMetrics", settingsCs);
@@ -368,6 +377,59 @@ public class OverlayAppearanceTests
         var rects = (List<Rectangle>)layout.GetType().GetProperty("TextPanelRects")!.GetValue(layout)!;
         Assert.HasCount(2, rects);
         Assert.IsGreaterThan(rects[0].Bottom, rects[1].Top);
+    }
+
+    [TestMethod]
+    public void SingleRow_PlacesGpuGroupBesideCpuGroup()
+    {
+        using var overlay = new PaintableOverlay();
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var type = typeof(HardwareOverlay);
+        var slots = OverlayMetricCoupling.ExpandForLayout(
+        [
+            new() { Row = 0, Column = 0, CpuMetric = "Usage", GpuMetric = "Usage" },
+            new() { Row = 0, Column = 1, CpuMetric = "Temperature", GpuMetric = "Temperature" },
+        ], OverlayOrientation.Horizontal);
+        type.GetField("_orientation", flags)!.SetValue(overlay, OverlayOrientation.Horizontal);
+        type.GetField("_columns", flags)!.SetValue(overlay, 2);
+        type.GetField("_columnCpu", flags)!.SetValue(overlay, slots.Select(s => s.CpuMetric).ToArray());
+        type.GetField("_columnGpu", flags)!.SetValue(overlay, slots.Select(s => s.GpuMetric).ToArray());
+        type.GetField("_slotRows", flags)!.SetValue(overlay, slots.Select(s => s.Row).ToArray());
+        type.GetField("_slotCols", flags)!.SetValue(overlay, slots.Select(s => s.Column).ToArray());
+        type.GetField("_showFps", flags)!.SetValue(overlay, true);
+        type.GetField("_currentFps", flags)!.SetValue(overlay, 144);
+        type.GetField("_fpsPositiveSinceTick", flags)!.SetValue(overlay, Environment.TickCount64 - 5000);
+        var compute = type.GetMethod("ComputeOverlayLayout", flags)!;
+
+        object stacked = compute.Invoke(overlay, [2.0f])!;
+        var layoutType = stacked.GetType();
+        int Int(object layout, string name) => (int)layoutType.GetProperty(name)!.GetValue(layout)!;
+
+        type.GetField("_singleRow", flags)!.SetValue(overlay, true);
+        object strip = compute.Invoke(overlay, [2.0f])!;
+        Assert.IsTrue((bool)layoutType.GetProperty("SingleRow")!.GetValue(strip)!);
+        Assert.IsTrue((bool)layoutType.GetProperty("CompactFps")!.GetValue(strip)!, "FPS shrinks to one text line in a strip.");
+        Assert.AreEqual(1, Int(strip, "RowCount"));
+        Assert.HasCount(4, (int[])layoutType.GetProperty("ColWidths")!.GetValue(strip)!);
+        Assert.IsLessThan(Int(stacked, "Height"), Int(strip, "Height"));
+        Assert.IsGreaterThan(Int(stacked, "Width"), Int(strip, "Width"));
+
+        var panels = (List<Rectangle>)layoutType.GetProperty("TextPanelRects")!.GetValue(strip)!;
+        var fpsPanel = (Rectangle)layoutType.GetProperty("FpsPanelRect")!.GetValue(strip)!;
+        Assert.HasCount(2, panels);
+        Assert.AreEqual(panels[0].Top, panels[1].Top, "CPU and GPU groups share one line.");
+        Assert.IsGreaterThan(panels[0].Right, panels[1].Left, "A gap separates the CPU and GPU groups.");
+        Assert.AreEqual(panels[0].Height, fpsPanel.Height);
+
+        var headers = (System.Collections.IList)layoutType.GetProperty("Headers")!.GetValue(strip)!;
+        Assert.HasCount(2, headers);
+        float gpuHeaderX = (float)headers[1]!.GetType().GetProperty("X")!.GetValue(headers[1])!;
+        Assert.IsGreaterThan(panels[1].Left, gpuHeaderX);
+        Assert.AreEqual("GPU", (string)headers[1]!.GetType().GetProperty("Text")!.GetValue(headers[1])!);
+
+        // Vertical ignores the setting.
+        type.GetField("_orientation", flags)!.SetValue(overlay, OverlayOrientation.Vertical);
+        Assert.IsFalse((bool)layoutType.GetProperty("SingleRow")!.GetValue(compute.Invoke(overlay, [2.0f])!)!);
     }
 
     [TestMethod]
@@ -572,7 +634,7 @@ public class OverlayAppearanceTests
         using var graphics = Graphics.FromImage(bitmap);
         overlay.Paint(graphics);
 
-        foreach (int x in new[] { valuesStart / 2, overlay.Width - 2 })
+        foreach (int x in new[] { valuesStart / 2, overlay.Width - 10 })
         {
             var pixels = Enumerable.Range(0, bitmap.Height).Select(y => bitmap.GetPixel(x, y)).ToArray();
             Assert.IsTrue(pixels.Any(pixel => pixel.A >= 128 && pixel.B > pixel.R + 30), "CPU line");
@@ -600,14 +662,18 @@ public class OverlayAppearanceTests
         for (int i = 0; i < 60; i++) histories[("Usage", false)].Enqueue(0);
 
         overlay.Size = overlay.CalculateOverlaySize(200);
-        int bottom = overlay.Height;
-        using var bitmap = new Bitmap(overlay.Width + 4, bottom + 4);
+        object layout = type.GetMethod("ComputeOverlayLayout", flags)!.Invoke(overlay, [4.0f])!;
+        var strips = (System.Collections.IList)layout.GetType().GetProperty("GraphStrips")!.GetValue(layout)!;
+        Assert.HasCount(1, strips);
+        var strip = (Rectangle)strips[0]!.GetType().GetProperty("Bounds")!.GetValue(strips[0])!;
+        int bottom = strip.Bottom;
+        using var bitmap = new Bitmap(overlay.Width + 4, overlay.Height + 4);
         using var graphics = Graphics.FromImage(bitmap);
         overlay.Paint(graphics);
 
-        Assert.IsGreaterThan(0, bitmap.GetPixel(overlay.Width / 2, bottom - 1).A);
-        Assert.AreEqual(0, bitmap.GetPixel(overlay.Width / 2, bottom).A, "Trace must stay above the bottom edge.");
-        Assert.AreEqual(0, bitmap.GetPixel(0, bottom - 2).A, "Trace must stay inside the rounded corner.");
+        Assert.IsGreaterThan(0, bitmap.GetPixel(strip.Left + strip.Width / 2, bottom - 1).A);
+        Assert.AreEqual(0, bitmap.GetPixel(strip.Left + strip.Width / 2, bottom).A, "Trace must stay above the bottom edge.");
+        Assert.AreEqual(0, bitmap.GetPixel(strip.Left, bottom - 2).A, "Trace must stay inside the rounded corner.");
     }
 
     [TestMethod]

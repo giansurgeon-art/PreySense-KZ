@@ -178,6 +178,9 @@ namespace PreySense.Overlay
             Color background = ColorTranslator.FromHtml(config.BackgroundColorHex);
             _cpuBrush.Color = Color.FromArgb(textAlpha, ColorTranslator.FromHtml(config.CpuTextColorHex));
             _gpuBrush.Color = Color.FromArgb(textAlpha, ColorTranslator.FromHtml(config.GpuTextColorHex));
+            _cpuMutedBrush.Color = Color.FromArgb(textAlpha * 3 / 5, _cpuBrush.Color);
+            _gpuMutedBrush.Color = Color.FromArgb(textAlpha * 3 / 5, _gpuBrush.Color);
+            _dividerBrush.Color = Color.FromArgb(textAlpha / 5, _cpuBrush.Color);
             _bgBrush.Color = Color.FromArgb(_bgAlpha, background);
             _dragBgBrush.Color = Color.FromArgb(DragMinAlpha, background);
         }

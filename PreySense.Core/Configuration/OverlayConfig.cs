@@ -87,6 +87,12 @@ namespace PreySense.Core.Configuration
         /// <summary>Overlay layout orientation (Horizontal bar or Vertical stack).</summary>
         public OverlayOrientation Orientation { get; set; } = OverlayOrientation.Horizontal;
 
+        /// <summary>
+        /// Horizontal only: put the GPU group beside the CPU group (one long strip, split by a gap)
+        /// instead of stacking CPU above GPU.
+        /// </summary>
+        public bool SingleRow { get; set; } = false;
+
         /// <summary>Number of coupled metric columns (each shows CPU + GPU for one metric).</summary>
         public int Columns { get; set; } = 6;
 
