@@ -52,6 +52,21 @@ namespace PreySense.Frontend.ViewModels
         public bool IsPerformActive => ActivePowerMode == 4;
         public bool IsTurboActive => ActivePowerMode == 5;
         public bool IsEcoOrQuietActive => IsAcConnected ? IsQuietActive : (IsEcoActive || IsQuietActive);
+
+        // Dashboard shows four mode tiles so every name fits: no Eco on AC, no Turbo on battery. The active mode's
+        // tile stays visible even on the "wrong" source (e.g. plugged in while in Eco) until another mode is chosen.
+        public bool ShowEcoModeTile => !IsAcConnected || IsEcoActive;
+        public bool ShowTurboModeTile => IsAcConnected || IsTurboActive;
+        public int PerformanceModeTileColumns => 3 + (ShowEcoModeTile ? 1 : 0) + (ShowTurboModeTile ? 1 : 0);
+
+        partial void OnIsAcConnectedChanged(bool value) => NotifyModeTileLayoutChanged();
+
+        private void NotifyModeTileLayoutChanged()
+        {
+            OnPropertyChanged(nameof(ShowEcoModeTile));
+            OnPropertyChanged(nameof(ShowTurboModeTile));
+            OnPropertyChanged(nameof(PerformanceModeTileColumns));
+        }
         public string EcoOrQuietModeName => Services.LocalizationService.Translate(IsAcConnected ? "Quiet" : "Eco");
         public string EcoOrQuietModeParam => IsAcConnected ? "0" : "6";
 
@@ -476,6 +491,7 @@ namespace PreySense.Frontend.ViewModels
             OnPropertyChanged(nameof(IsEcoOrQuietActive));
             OnPropertyChanged(nameof(EcoOrQuietModeName));
             OnPropertyChanged(nameof(EcoOrQuietModeParam));
+            NotifyModeTileLayoutChanged();
         }
 
         private void UpdateModeName(byte mode)

@@ -34,8 +34,10 @@
                 <TextBlock Text="{Binding CpuFanText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
               </StackPanel>
             </Grid>
-            <UniformGrid Columns="5" Rows="1" Margin="0,2,0,2">
-              <Button AutomationProperties.AutomationId="BtnModeEco" Command="{Binding SetModeCommand}" CommandParameter="6">
+            <!-- Four tiles: Eco only on battery, Turbo only on AC (the active mode's tile always stays). -->
+            <UniformGrid Columns="{Binding PerformanceModeTileColumns}" Rows="1" Margin="0,2,0,2">
+              <Button AutomationProperties.AutomationId="BtnModeEco" Command="{Binding SetModeCommand}" CommandParameter="6"
+                      Visibility="{Binding ShowEcoModeTile, Converter={StaticResource BoolToVis}}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonTileStyle}" TargetType="{x:Type Button}">
                     <Setter Property="services:SelectionAccent.Brush" Value="{DynamicResource ModeEcoBrush}"/>
@@ -99,7 +101,8 @@
                   <TextBlock Text="Performance" FontSize="{DynamicResource FontSizeTile}" TextTrimming="CharacterEllipsis" TextAlignment="Center" HorizontalAlignment="Center" />
                 </StackPanel>
               </Button>
-              <Button AutomationProperties.AutomationId="BtnModeTurbo" CommandParameter="5" Command="{Binding SetModeCommand}">
+              <Button AutomationProperties.AutomationId="BtnModeTurbo" CommandParameter="5" Command="{Binding SetModeCommand}"
+                      Visibility="{Binding ShowTurboModeTile, Converter={StaticResource BoolToVis}}">
                 <FrameworkElement.Style>
                   <Style BasedOn="{StaticResource OriginalRButtonTileStyle}" TargetType="{x:Type Button}">
                     <Setter Property="services:SelectionAccent.Brush" Value="{DynamicResource ModeTurboBrush}"/>
