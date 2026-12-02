@@ -3,6 +3,7 @@ namespace PreySense.Core.Services;
 using System;
 using System.Diagnostics;
 using System.Threading;
+using PreySense.Battery;
 
 [Flags]
 public enum TelemetryDemand
@@ -64,7 +65,8 @@ public readonly record struct TelemetrySnapshot(
     double? FrameTimeMilliseconds = null,
     int? FrameProcessId = null,
     string? DisplayGpuName = null,
-    ulong? CpuThrottleReasons = null)
+    ulong? CpuThrottleReasons = null,
+    BatteryPowerReading? BatteryPower = null)
 {
     public long EffectiveThermalTicks => ThermalTimestampTicks > 0 ? ThermalTimestampTicks : TimestampTicks;
 
@@ -159,6 +161,7 @@ public readonly record struct TelemetrySnapshot(
                 FrameProcessId = null,
                 DisplayGpuName = null,
                 CpuThrottleReasons = null,
+                BatteryPower = null,
                 TimestampTicks = 0
             };
         }
@@ -174,7 +177,7 @@ public readonly record struct TelemetrySnapshot(
         GpuFanMaxRpm: GpuFanMaxRpm,
         BatteryPercent: BatteryPercent,
         IsAcConnected: IsAcConnected,
-        BatteryDischargeRateMw: 0,
+        BatteryDischargeRateMw: BatteryPower?.RateMilliwatts ?? 0,
         CpuPkgPowerWatts: CpuPkgPowerWatts,
         PowerSource: PowerSource
     );
@@ -236,7 +239,7 @@ public static class TelemetryCoordinator
     private static volatile bool _overlayActive;
     private static TelemetryMetrics _overlayMetrics;
     public const TelemetryMetrics TrayTooltipMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
-    public const TelemetryMetrics MainWindowMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuFanRpm | TelemetryMetrics.GpuFanRpm | TelemetryMetrics.DisplayAdapter;
+    public const TelemetryMetrics MainWindowMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuFanRpm | TelemetryMetrics.GpuFanRpm | TelemetryMetrics.DisplayAdapter | TelemetryMetrics.BatteryPower;
 
     public static TelemetryMetrics RequestedMetrics
     {

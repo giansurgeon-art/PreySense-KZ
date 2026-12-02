@@ -52,4 +52,5 @@ public static class Glyphs
     public const string Brightness = "";    // light_mode
     public const string Effects = "";       // auto_awesome
     public const string Power = "";         // power_settings_new
+    public const string Battery = "";       // battery_charging_full
 }

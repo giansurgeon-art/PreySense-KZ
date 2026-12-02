@@ -12,6 +12,7 @@ namespace PreySense.Frontend.Services
     public sealed class ProductionHardwareService : IHardwareService, ITelemetrySources, IExtendedLightingHardware, IDisposable
     {
         private readonly WmiController _wmi;
+        private readonly BatteryPowerReader _batteryPowerReader = new();
         private readonly Lazy<CustomLightingEffectsEngine> _lightingEngine;
         private readonly Lazy<int?> _memorySpeed = new(ReadMemorySpeed);
         private int _kbdTimeoutSeconds;
@@ -64,6 +65,7 @@ namespace PreySense.Frontend.Services
         /// <summary>Display whose driving GPU the main window reports (null = built-in panel). Set by the monitor selector.</summary>
         public string? DisplayGpuTarget { get; set; }
         string? ITelemetrySources.ReadDisplayGpuName() => DisplayManager.GetDisplayGpuName(DisplayGpuTarget);
+        BatteryPowerReading? ITelemetrySources.ReadBatteryPower() => _batteryPowerReader.Read();
         NvidiaGpuControl.Metrics ITelemetrySources.ReadGpu(TelemetryMetrics metrics)
         {
             // Read Windows' cached power data before touching NVAPI/NVML or even
@@ -283,6 +285,7 @@ namespace PreySense.Frontend.Services
         {
             if (_lightingEngine.IsValueCreated)
                 _lightingEngine.Value.Dispose();
+            _batteryPowerReader.Dispose();
             _wmi.Dispose();
             TelemetryCoordinator.Reset();
             GC.SuppressFinalize(this);
