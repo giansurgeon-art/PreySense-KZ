@@ -9,7 +9,7 @@ namespace PreySense.Tests;
 public class WindowTransitionTests
 {
     [TestMethod]
-    public void PrepareEnter_SetsRootOpacityToZero_AndCancelRestoresIdentity()
+    public void PrepareEnter_KeepsContentLegible_AndCancelRestoresIdentity()
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -24,7 +24,8 @@ public class WindowTransitionTests
             try
             {
                 WindowTransition.PrepareEnter(window);
-                Assert.AreEqual(0.0, root.Opacity, 0.001);
+                // Entrance must stay fully opaque — opacity-down fades flash an unthemed clear color.
+                Assert.AreEqual(1.0, root.Opacity, 0.001);
                 Assert.IsNotNull(root.RenderTransform);
 
                 WindowTransition.Cancel(window);

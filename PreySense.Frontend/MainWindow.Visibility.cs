@@ -26,13 +26,14 @@ public partial class MainWindow
             {
                 ShowInTaskbar = true;
                 Topmost = true;
-                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                bool wasMinimized = WindowState == WindowState.Minimized;
+                if (wasMinimized) WindowState = WindowState.Normal;
                 if (!IsVisible)
                 {
                     WindowTransition.PrepareEnter(this);
                     Show();
                 }
-                WindowTransition.PlayEnter(this);
+                WindowTransition.PlayEnter(this, wasMinimized);
                 foreach (Window window in _visibilitySession.HiddenWindows)
                 {
                     try

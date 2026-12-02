@@ -15,6 +15,8 @@ namespace PreySense.Frontend
         private static EventWaitHandle? _showAppEvent;
         private static Thread? _showAppThread;
         private static volatile bool _exiting;
+        private static readonly CancellationTokenSource _startupBackgroundCts = new();
+        private static readonly TimeSpan StartupUpdateCheckDelay = TimeSpan.FromSeconds(5);
         private static bool _ownsSingleInstanceMutex;
         private bool _startupCompleted;
         private const string SingleInstanceMutexName = "PreySenseApp_Unique_System_Mutex_999";
@@ -157,7 +159,7 @@ namespace PreySense.Frontend
             Services.OverlayBridge.StartIfNeeded();
 
             if (PreySense.Core.Configuration.ConfigurationService.Instance.GetCurrent().General.CheckForUpdatesAtStartup)
-                _ = Services.UpdateCheckService.CheckForUpdatesAsync();
+                _ = CheckForUpdatesAfterStartupAsync(_startupBackgroundCts.Token);
 
             if (startMinimized)
             {
@@ -173,9 +175,22 @@ namespace PreySense.Frontend
             _startupCompleted = true;
         }
 
+        // Leave the first seconds to startup work (hardware init, first telemetry, window paint) before going to the network.
+        private static async Task CheckForUpdatesAfterStartupAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await Task.Delay(StartupUpdateCheckDelay, cancellationToken);
+                if (!_exiting)
+                    await Services.UpdateCheckService.CheckForUpdatesAsync();
+            }
+            catch (OperationCanceledException) { }
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
             _exiting = true;
+            try { _startupBackgroundCts.Cancel(); } catch (ObjectDisposedException) { }
             try { _showAppEvent?.Set(); } catch (ObjectDisposedException) { }
             try
             {

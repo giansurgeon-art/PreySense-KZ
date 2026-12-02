@@ -26,6 +26,7 @@ namespace PreySense.Frontend.Views
                     });
             }
             InitializeComponent();
+            PreySense.Frontend.Services.WindowTransition.PrepareModal(this);
         }
 
         /// <summary>

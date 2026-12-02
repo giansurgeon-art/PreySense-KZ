@@ -119,7 +119,9 @@ public class SettingsWindowInitializationTests
                             Assert.AreEqual(5d, cap.StepIncrement);
                             Assert.IsTrue(cap.ShowStepper);
                             Assert.IsTrue(cap.IsSnapToTickEnabled);
-                            _ = new System.Windows.Interop.WindowInteropHelper(tuning).EnsureHandle();
+                            // WindowChrome attaches after Loaded so SizeToContent windows keep their width.
+                            tuning.ShowActivated = false;
+                            tuning.Show();
                             PreySense.Frontend.Services.ThemeManager.Apply(PreySense.Core.Configuration.ApplicationTheme.Dark, persist: false);
                             Assert.AreEqual(new Thickness(0, 0, 0, 1), System.Windows.Shell.WindowChrome.GetWindowChrome(tuning).GlassFrameThickness);
                             Assert.AreEqual((byte)255, ((System.Windows.Media.SolidColorBrush)app.FindResource("WindowBgBrush")).Color.A);

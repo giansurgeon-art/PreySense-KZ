@@ -7,6 +7,7 @@ public partial class LightingSettingsWindow : Window
     public LightingSettingsWindow()
     {
         InitializeComponent();
+        PreySense.Frontend.Services.WindowTransition.PrepareModal(this);
         MaxHeight = SystemParameters.WorkArea.Height - 32;
     }
 
