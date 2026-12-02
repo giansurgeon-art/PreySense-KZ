@@ -49,6 +49,17 @@ public class AllWindowsLoadTests
         encoder.Save(file);
     }
 
+    // Renders the device tabs as on a PHN16-73 (keyboard, Turbo key, cover logo); the mock has no OEM devices.
+    private static void AddSampleLightingDevices(PreySense.Frontend.ViewModels.MainViewModel viewModel)
+    {
+        foreach (var (id, name) in new[] { ("kbd", "Zone Keyboard"), ("turbo", "Turbo Key"), ("logo", "Cover Logo") })
+            viewModel.LightingDevices.Add(new PreySense.Rgb.LightingDeviceInfo(id, name, "keyboard", [], [], ""));
+        viewModel.SelectedLightingDevice = viewModel.LightingDevices[1];
+        typeof(PreySense.Frontend.ViewModels.MainViewModel)
+            .GetMethod("NotifyLightingEditorVisibility", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(viewModel, null);
+    }
+
     [TestMethod]
     public void FeatureWindows_ApplyTemplatesWithSharedStyles()
     {
@@ -107,6 +118,8 @@ public class AllWindowsLoadTests
                     try
                     {
                         window = create();
+                        if (window is KeyboardWindow && Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
+                            AddSampleLightingDevices(viewModel);
                         if (window is not CustomModalDialog) window.DataContext = viewModel;
                         window.ShowActivated = false;
                         window.ShowInTaskbar = false;

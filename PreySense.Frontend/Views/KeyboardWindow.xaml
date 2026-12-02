@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:PreySense.Frontend.Controls"
+        xmlns:services="clr-namespace:PreySense.Frontend.Services"
         mc:Ignorable="d"
         Title="PreySense • Lighting"
         Width="500"
@@ -15,11 +16,8 @@
         ResizeMode="NoResize">
 
     <Window.Resources>
-        <!-- Device tabs share the segmented look: lighter fill and accent underline on the selected device. -->
-        <Style x:Key="LightingDeviceTabStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource SegmentedTabRadioStyle}">
-          <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-          <Setter Property="FontWeight" Value="Normal" />
-          <Setter Property="Height" Value="36" />
+        <!-- Device tab option: transparent; the sliding pill behind the list marks the selection. -->
+        <Style x:Key="LightingDeviceTabStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource SegmentedTabOptionStyle}">
           <Setter Property="Padding" Value="4,0" />
         </Style>
     </Window.Resources>
@@ -38,9 +36,26 @@
                     <StackPanel Margin="{StaticResource WindowContentMargin}">
 
                 <!-- Detected devices replace Keyboard/Logo when OEM lighting targets are present. -->
-                <Border Style="{StaticResource OriginalSectionPanelStyle}"
+                <!-- Device tabs: one track with a sliding selection pill, like the other segmented selectors. -->
+                <Border Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Margin="{StaticResource StandardSectionMargin}"
                         Visibility="{Binding ShowLightingDeviceTabs, Converter={StaticResource BoolToVis}}">
-                    <ListBox ItemsSource="{Binding LightingDevices}" SelectedItem="{Binding SelectedLightingDevice, Mode=TwoWay}"
+                    <Grid>
+                    <UniformGrid Rows="1" Columns="{Binding LightingDeviceTabColumns}" IsHitTestVisible="False">
+                        <Border CornerRadius="6" Margin="3,0" Background="{DynamicResource SelectedFillBrush}"
+                                services:Motion.SegmentIndex="{Binding SelectedIndex, ElementName=DeviceTabs}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIndex, ElementName=DeviceTabs}" Value="-1">
+                                            <Setter Property="Visibility" Value="Hidden"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Border Style="{StaticResource SelectionUnderlineStyle}" Margin="0,0,0,3" Opacity="1"/>
+                        </Border>
+                    </UniformGrid>
+                    <ListBox x:Name="DeviceTabs" ItemsSource="{Binding LightingDevices}" SelectedItem="{Binding SelectedLightingDevice, Mode=TwoWay}"
                              SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="0"
                              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                         <ListBox.ItemsPanel>
@@ -76,6 +91,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    </Grid>
                 </Border>
 
                 <!-- Fallback Keyboard/Logo tabs when discovery finds no OEM devices. -->
