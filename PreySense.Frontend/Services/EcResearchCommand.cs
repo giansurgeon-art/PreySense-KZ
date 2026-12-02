@@ -62,8 +62,8 @@ internal static class EcResearchCommand
 
         // Plan "modes": the Custom 0/50/100 % response under every operating mode (RPM calibration).
         // Each mode starts from the value that needs the least slowing down, since speeds drop slowly.
-        bool modesPlan = args.Length > 2 && args[2].Equals("modes", StringComparison.OrdinalIgnoreCase);
-        var steps = modesPlan ? ModeCalibrationSteps() : new List<Step>
+        string plan = args.Length > 2 ? args[2].ToLowerInvariant() : "full";
+        var steps = plan == "modes" ? ModeCalibrationSteps() : plan == "verify" ? VerifyZeroSteps() : new List<Step>
         {
             new("auto", 20, 0, 0, 0),
             new("max", 25, 1, 0, 0),
@@ -85,7 +85,7 @@ internal static class EcResearchCommand
 
         using var samples = new StreamWriter(Path.Combine(outDir, "samples.csv")) { AutoFlush = true };
         using var frames = new FileStream(Path.Combine(outDir, "frames.bin"), FileMode.Create, FileAccess.Write);
-        samples.WriteLine("index,ms,step,fanMode,cpuPct,gpuPct,cpuTemp,gpuTemp,cpuRpm,gpuRpm");
+        samples.WriteLine("index,ms,step,fanMode,cpuPct,gpuPct,cpuTemp,gpuTemp,cpuRpm,gpuRpm,wmiCpuRpm,wmiGpuRpm");
         var clock = Stopwatch.StartNew();
         int index = 0;
         bool aborted = false;
@@ -107,11 +107,13 @@ internal static class EcResearchCommand
                     long started = clock.ElapsedMilliseconds;
                     int cpuTemp = wmi.CpuTemp, gpuTemp = wmi.GpuTemp;
                     var window = ReadWindow(memory);
-                    int cpuRpm = window[0x55C] | window[0x55D] << 8;
-                    int gpuRpm = window[0x56A] | window[0x56B] << 8;
+                    // CPUF/GPUF are big-endian (high byte first); WMI RPM (rounded to 100) cross-checks them.
+                    int cpuRpm = window[0x55C] << 8 | window[0x55D];
+                    int gpuRpm = window[0x56A] << 8 | window[0x56B];
+                    int wmiCpuRpm = wmi.CpuFanRpm, wmiGpuRpm = wmi.GpuFanRpm;
                     frames.Write(window);
                     samples.WriteLine(string.Join(",", index++, started, step.Label, step.FanMode, step.CpuPercent,
-                        step.GpuPercent, cpuTemp, gpuTemp, cpuRpm, gpuRpm));
+                        step.GpuPercent, cpuTemp, gpuTemp, cpuRpm, gpuRpm, wmiCpuRpm, wmiGpuRpm));
                     if (cpuTemp >= AbortCelsius || gpuTemp >= AbortCelsius)
                     {
                         Log($"ABORT: temperature {cpuTemp}/{gpuTemp} °C.");
@@ -141,6 +143,15 @@ internal static class EcResearchCommand
         }
         return aborted ? 4 : 0;
     }
+
+    // Plan "verify": does a 0 % request really stop the fans in Turbo while Balanced keeps a floor?
+    private static List<Step> VerifyZeroSteps() =>
+    [
+        new("turbo-0", 40, 2, 0, 0, 0x05),
+        new("balanced-0", 40, 2, 0, 0, 0x01),
+        new("turbo-0-again", 40, 2, 0, 0, 0x05),
+        new("auto-final", 10, 0, 0, 0),
+    ];
 
     private static List<Step> ModeCalibrationSteps()
     {

@@ -16,19 +16,12 @@ public class FanRpmCalibrationTests
     }
 
     [TestMethod]
-    public void EstimatesInterpolateTheMeasuredPointsPerMode()
+    public void MinimumIsTheRequestsShareOfTheMeasuredMaximum()
     {
-        var calibration = FanRpmCalibration.Phn16_73;
-        // Performance (0x04), CPU: 1998 / 4216 / 6323 at 0 / 50 / 100 %.
-        Assert.AreEqual(1998, calibration.Estimate(0x04, gpu: false, 0));
-        Assert.AreEqual(3107, calibration.Estimate(0x04, gpu: false, 25));
-        Assert.AreEqual(4216, calibration.Estimate(0x04, gpu: false, 50));
-        Assert.AreEqual(6323, calibration.Estimate(0x04, gpu: false, 100));
-        Assert.AreEqual(6323, calibration.Estimate(0x04, gpu: false, 150), "Requests clamp to 100 %.");
-        // The same request maps differently per mode: Quiet stops at 0 % and runs slower at 50 %.
-        Assert.AreEqual(0, calibration.Estimate(0x00, gpu: false, 0));
-        Assert.IsLessThan(calibration.Estimate(0x04, false, 50)!.Value, calibration.Estimate(0x00, false, 50)!.Value);
-        Assert.AreEqual(3024, calibration.Estimate(0x06, gpu: true, 50));
-        Assert.IsNull(calibration.Estimate(0x02, gpu: false, 50), "Unmeasured modes have no estimate.");
+        var phn = FanRpmCalibration.Phn16_73;
+        Assert.AreEqual(0, FanRpmCalibration.MinimumRpm(0, phn.MaxRpm(gpu: false)), "0 % adds nothing to the firmware's own speed.");
+        Assert.AreEqual(3162, FanRpmCalibration.MinimumRpm(50, phn.MaxRpm(gpu: false)));
+        Assert.AreEqual(6073, FanRpmCalibration.MinimumRpm(100, phn.MaxRpm(gpu: true)));
+        Assert.AreEqual(6323, FanRpmCalibration.MinimumRpm(150, phn.CpuMaxRpm), "Requests clamp to 100 %.");
     }
 }

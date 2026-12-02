@@ -49,16 +49,15 @@ The firmware converts the % request to a speed internally.
 | Custom 50 % in **Quiet** | 3170 | 3129 |
 | Custom 50 % in Performance | 4154 | 4030 |
 
-- In Custom the response is linear and repeatable: CPU ≈ 1990 + 43 × %, GPU ≈ 1960 + 41 × % RPM (Performance).
-- Custom 100 % equals Max. Custom 0 % is not stopped (~2000 RPM floor in Performance).
-- **The % is not a fixed duty:** the same 50 % gives ~3170 RPM in Quiet and ~4150 RPM in Performance, so the
-  scale depends on the operating mode (the firmware maps % per profile).
+- In Custom the response is linear and repeatable at a given temperature. Custom 100 % equals Max.
+- **The % is not a fixed duty:** the same 50 % gives ~3170 RPM in Quiet and ~4150 RPM in Performance.
 - Each fan follows its own request (CPU 100 / GPU 0 holds the GPU at its floor).
 - Speeds ramp over several seconds; a step down from Max still read ~5300 RPM 20 s later in Auto.
 
 ## Response per operating mode
 
-Second run (same day, idle on AC), Custom 0 / 50 / 100 % under every operating mode, settled RPM (CPU / GPU):
+Second run (same day, idle on AC, CPU 51-57 °C), Custom 0 / 50 / 100 % under every operating mode, settled RPM
+(CPU / GPU):
 
 | Mode | 0 % | 50 % | 100 % |
 | --- | --- | --- | --- |
@@ -68,18 +67,34 @@ Second run (same day, idle on AC), Custom 0 / 50 / 100 % under every operating m
 | Performance (0x04) | 1998 / 2000 | 4216 / 4065 | 6323 / 6073 |
 | Turbo (0x05) | 0 / 0 | 4126 / 4030 | 6323 / 6073 |
 
-- In Eco, Quiet and Turbo a 0 % request lets the firmware stop the fans at idle temperatures; Balanced and
-  Performance keep a ~1750-2000 RPM floor. 100 % is the same top speed in every mode (≈ Max).
-- `FANM` (0x554) reads 4 = Eco, 3 = Quiet, 2 = Balanced, 1 = Performance, 0 = Turbo.
-- `PreySense.Mode.FanRpmCalibration` stores these points (linear between 0, 50 and 100 %; the 25/75 % points of
-  the first run fall on those lines) and the fan editor uses them for its RPM estimate on this model only.
+`FANM` (0x554) reads 4 = Eco, 3 = Quiet, 2 = Balanced, 1 = Performance, 0 = Turbo. The 6323 vs 6341 top speeds are
+the tachometer's quantization, not a difference between modes.
+
+### Correction: 0 % is the firmware's own speed, not a per-mode constant
+
+A third run (verify plan, EC and WMI RPM logged side by side; they agree within WMI's 100 RPM rounding) held
+Custom 0 % for 40 s per step at CPU 58-61 °C:
+
+| Step | Settled RPM (CPU / GPU) |
+| --- | --- |
+| Turbo 0 % | ~2000 / ~1980 |
+| Balanced 0 % | ~1770 / ~1785 |
+| Turbo 0 % again (60 °C) | ~2320 / ~2310 |
+
+So Turbo does **not** stop at 0 %; the zeros above were measured a few degrees cooler. Every operating-mode change
+also drops both fans to near 0 for 2-4 s before they recover. The model that fits all three runs is the one decoded
+on the PHN16S-71: the Custom request is a **boost over the firmware's own speed for the current temperature and
+mode**. 0 % keeps that speed (0 when cool in some modes, ~1750-2300 RPM at 55-60 °C, rising with heat), 100 % is the
+maximum (~6320 CPU / ~6070 GPU, every mode), and in between RPM ≈ own + (max − own) × % / 100 (Performance:
+2000 + 50 % × 4320 ≈ 4160; Eco: 0 + 50 % × 6340 ≈ 3170). The firmware's own speed table is not in the EC window.
 
 ## Consequences for PreySense
 
 - RPM targets would be achievable without EC writes (read `CPUF`/`GPUF`, adjust the WMI Custom % in a closed
-  loop), but they gain little: the range is the same as the % curves (Eco/Quiet/Turbo 0-6340, Balanced/Performance
-  ~1750-6320 RPM), curves are already per mode, and a loop needs many more WMI calls (each an SMI). Decided
-  against; the editor shows calibrated RPM estimates instead.
-- One %→RPM conversion does not hold across operating modes, hence the per-mode calibration points.
+  loop), but they gain little: the range is the same as the % curves, curves are already per mode, and a loop needs
+  many more WMI calls (each an SMI). Decided against.
+- A request's RPM depends on the firmware's own temperature-based speed, which is not exposed, so the editor shows
+  the only firm figure: the **minimum**, the request's share of the measured maximum (`FanRpmCalibration`,
+  6323 CPU / 6073 GPU on this model). The fan runs at least that fast.
 - Upstream's absolute EC fan tables (PHN16S-71 EC 1.08) have no visible equivalent here; finding one would need
   the EC firmware itself, which is out of scope.

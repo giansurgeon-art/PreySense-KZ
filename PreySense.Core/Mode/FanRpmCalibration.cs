@@ -1,52 +1,39 @@
 using System;
-using System.Collections.Generic;
 
 namespace PreySense.Mode;
 
 /// <summary>
-/// Measured fan speed for a Custom WMI request on a specific laptop: RPM at 0 %, 50 % and 100 % per operating mode
-/// and fan, interpolated linearly in between. The firmware maps the request per mode (the same 50 % gives ~3200 RPM
-/// in Quiet and ~4200 in Performance), so one formula cannot serve every mode.
+/// What a Custom WMI request guarantees in RPM. On Acer firmware the request is a boost over the speed the
+/// firmware already wants for the current temperature and operating mode: 0 % keeps that speed, 100 % is the
+/// fan's maximum, and in between the fan runs at the firmware's speed plus that share of the remaining headroom.
+/// The firmware's own speed is not exposed, so the only firm figure is the minimum: the request's share of the
+/// maximum (what the fan gets when the firmware's own speed is zero). See docs/ec-phn16-73.md.
 /// </summary>
 public sealed class FanRpmCalibration
 {
-    public readonly record struct Points(int AtZero, int AtHalf, int AtFull)
-    {
-        public int Estimate(int percent)
-        {
-            percent = Math.Clamp(percent, 0, 100);
-            return percent <= 50
-                ? (int)Math.Round(AtZero + (AtHalf - AtZero) * percent / 50.0)
-                : (int)Math.Round(AtHalf + (AtFull - AtHalf) * (percent - 50) / 50.0);
-        }
-    }
-
-    private readonly IReadOnlyDictionary<byte, (Points Cpu, Points Gpu)> _modes;
-
     public string Model { get; }
+    /// <summary>Measured top speed (100 % or Max), identical in every operating mode.</summary>
+    public int CpuMaxRpm { get; }
+    public int GpuMaxRpm { get; }
 
-    private FanRpmCalibration(string model, IReadOnlyDictionary<byte, (Points Cpu, Points Gpu)> modes)
+    private FanRpmCalibration(string model, int cpuMaxRpm, int gpuMaxRpm)
     {
         Model = model;
-        _modes = modes;
+        CpuMaxRpm = cpuMaxRpm;
+        GpuMaxRpm = gpuMaxRpm;
     }
 
-    /// <summary>Estimated RPM for a request in an operating mode, or null when the mode was not measured.</summary>
-    public int? Estimate(byte mode, bool gpu, int percent) =>
-        _modes.TryGetValue(mode, out var fans) ? (gpu ? fans.Gpu : fans.Cpu).Estimate(percent) : null;
+    public int MaxRpm(bool gpu) => gpu ? GpuMaxRpm : CpuMaxRpm;
+
+    /// <summary>Lowest speed a request produces: its share of the maximum.</summary>
+    public static int MinimumRpm(int percent, int maxRpm) =>
+        (int)Math.Round(Math.Clamp(percent, 0, 100) / 100.0 * Math.Max(0, maxRpm));
 
     /// <summary>
-    /// Predator PHN16-73 (board Macan_ARX, BIOS V1.28), measured idle on AC from the EC's live RPM
-    /// (docs/ec-phn16-73.md). In Eco, Quiet and Turbo a 0 % request lets the firmware stop the fans when cool.
+    /// Predator PHN16-73 (board Macan_ARX, BIOS V1.28): top speeds read from the EC's live RPM at 100 % and Max
+    /// in all five operating modes (CPU 6323-6341, GPU 6056-6091).
     /// </summary>
-    public static FanRpmCalibration Phn16_73 { get; } = new("Predator PHN16-73", new Dictionary<byte, (Points, Points)>
-    {
-        [0x06] = (new(0, 3172, 6341), new(0, 3024, 6056)),        // Eco
-        [0x00] = (new(0, 3242, 6341), new(0, 3136, 6056)),        // Quiet
-        [0x01] = (new(1755, 4022, 6323), new(1810, 3892, 6073)),  // Balanced
-        [0x04] = (new(1998, 4216, 6323), new(2000, 4065, 6073)),  // Performance
-        [0x05] = (new(0, 4126, 6323), new(0, 4030, 6073)),        // Turbo
-    });
+    public static FanRpmCalibration Phn16_73 { get; } = new("Predator PHN16-73", 6323, 6073);
 
     /// <summary>The calibration for a machine, matched on the exact product or board name; null when unknown.</summary>
     public static FanRpmCalibration? For(string? productName, string? boardName) =>

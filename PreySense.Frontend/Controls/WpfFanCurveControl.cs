@@ -55,11 +55,11 @@ public sealed class WpfFanCurveControl : FrameworkElement
     public Brush Surface { get => (Brush)GetValue(SurfaceProperty); set => SetValue(SurfaceProperty, value); }
     public Brush BubbleBrush { get => (Brush)GetValue(BubbleBrushProperty); set => SetValue(BubbleBrushProperty, value); }
 
-    /// <summary>Optional RPM estimate for a request, shown in the value bubble (null hides it).</summary>
+    /// <summary>Optional minimum RPM for a request, shown in the value bubble (null hides it).</summary>
     public Func<int, int?>? RpmForPercent { get; set; }
 
     private string RpmSuffix(int percent) =>
-        RpmForPercent?.Invoke(percent) is int rpm ? $" · ≈{rpm:N0} RPM" : "";
+        RpmForPercent?.Invoke(percent) is int rpm ? $" · ≥{rpm:N0} RPM" : "";
 
     private List<FanCurvePoint> _points = new();
     /// <summary>The fan's points (sorted by °C); edited in place.</summary>

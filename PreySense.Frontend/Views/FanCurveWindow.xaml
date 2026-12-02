@@ -82,7 +82,8 @@
                                 ValueChanged="ManualSlider_ValueChanged"/>
                         <Grid Margin="{DynamicResource StandardRowMargin}">
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="Estimated RPM" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Minimum RPM" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"
+                                       ToolTip="The fan runs at least this fast. The firmware adds the request on top of its own speed for the current temperature, so it can run faster."/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBox x:Name="ManualEstimatedRpmReading" Text="—" IsReadOnly="True" IsReadOnlyCaretVisible="False"
                                          Focusable="False" IsTabStop="False" 
@@ -115,7 +116,8 @@
                     <Grid x:Name="EstimatedRpmRow" Margin="{DynamicResource StandardRowMargin}"
                           IsEnabled="{Binding IsEnabled, ElementName=RowDuty}">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="Estimated RPM" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Minimum RPM" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"
+                                       ToolTip="The fan runs at least this fast. The firmware adds the request on top of its own speed for the current temperature, so it can run faster."/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBox x:Name="EstimatedRpmReading" Text="—" IsReadOnly="True" IsReadOnlyCaretVisible="False"
                                      Focusable="False" IsTabStop="False" 

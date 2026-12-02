@@ -101,7 +101,7 @@ rendered because its constructor creates the tray icon.
 - [x] Tests rewritten for points (follower, editor bounds/add, storage round-trip, migration, defaults)
 - [x] `docs/fan_control.md` and `preysense.schema.json` updated
 - [ ] Checked on the laptop by the user (editing, saving, migration of the current curves)
-- [x] Check WMI % behavior on the PHN16-73: linear per mode; 0 % stops the fans in Eco/Quiet/Turbo, ~1750-2000 RPM floor in Balanced/Performance (docs/ec-phn16-73.md)
+- [x] Check WMI % behavior on the PHN16-73: a boost over the firmware's own speed for the current temperature (0 % keeps it, 100 % = max ~6320/6070 RPM in every mode); docs/ec-phn16-73.md
 
 ## Phase 5 — Dashboard redesign (optional)
 
@@ -115,6 +115,6 @@ rendered because its constructor creates the tray icon.
 
 - [x] Real RPM control on the PHN16-73: researched (docs/ec-phn16-73.md). Cleyton Alves' predator-sense uses the
   same WMI % path; the EC has no RPM target table, WMI fan calls go through SMM. Closed-loop RPM targets were judged
-  not worth it; the editor now shows RPM estimates calibrated per operating mode on this model.
+  not worth it. The % is a boost over the firmware's own temperature-based speed, so the editor shows a guaranteed Minimum RPM.
 - Modern UI font (Google Sans or similar).
 - Experiment: upstream's single-feature-window lifecycle.

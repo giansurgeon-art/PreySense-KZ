@@ -63,7 +63,7 @@ public partial class FanCurveWindow : Window
                 _subscribedVm = null;
             }
         };
-        Curve.RpmForPercent = percent => FanRpmCalibration.ForThisMachine?.Estimate(_mode, _gpu, percent);
+        Curve.RpmForPercent = percent => EstimateRpmForEditor(percent);
         Curve.Edited += (_, _) => OnCurveEdited();
         Curve.SelectionChanged += (_, _) => SyncSelectedPoint();
         UpdateEditor();
@@ -239,12 +239,12 @@ public partial class FanCurveWindow : Window
         _gpu ? (Vm?.FanGpuMaxRpm ?? _profile.GpuMaxRpm) : (Vm?.FanCpuMaxRpm ?? _profile.CpuMaxRpm);
 
     /// <summary>
-    /// RPM shown next to a request: the measured per-mode calibration on a known laptop (the firmware maps the
-    /// same % differently per operating mode), otherwise a plain fraction of the configured maximum.
+    /// Lowest RPM a request guarantees: its share of the fan's maximum. The firmware adds the request on top of
+    /// its own temperature-based speed, which is not exposed, so the fan can run faster than this but not slower.
+    /// Uses the measured maximum on a known laptop, otherwise the configured one.
     /// </summary>
     private int EstimateRpmForEditor(int dutyPercent) =>
-        FanRpmCalibration.ForThisMachine?.Estimate(_mode, _gpu, dutyPercent)
-        ?? EstimateRpm(dutyPercent, ConfiguredMaxRpm());
+        FanRpmCalibration.MinimumRpm(dutyPercent, FanRpmCalibration.ForThisMachine?.MaxRpm(_gpu) ?? ConfiguredMaxRpm());
 
     internal static int EstimateRpm(int dutyPercent, int maxRpm) =>
         (int)Math.Round(Math.Clamp(dutyPercent, 0, 100) / 100.0 * Math.Max(0, maxRpm));
