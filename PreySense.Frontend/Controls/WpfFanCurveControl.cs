@@ -116,7 +116,7 @@ public sealed class WpfFanCurveControl : FrameworkElement
 
     // ── Geometry ────────────────────────────────────────────────────────────────
 
-    private Rect Plot => new(36, 10, Math.Max(1, ActualWidth - 48), Math.Max(1, ActualHeight - 34));
+    private Rect Plot => new(40, 10, Math.Max(1, ActualWidth - 52), Math.Max(1, ActualHeight - 36));
 
     private double X(double celsius)
     {
@@ -240,14 +240,14 @@ public sealed class WpfFanCurveControl : FrameworkElement
         {
             double y = Y(percent);
             dc.DrawLine(grid, new(plot.Left, y), new(plot.Right, y));
-            Text(dc, percent + "%", plot.Left - 6, y, TextAlignment.Right, TextBrush, 10);
+            Text(dc, percent + "%", plot.Left - 6, y, TextAlignment.Right, TextBrush, 11);
         }
         // Fixed 10 °C grid: labels never overlap, whatever the points' temperatures.
         for (int celsius = MinCelsius; celsius <= MaxCelsius; celsius += 10)
         {
             double x = X(celsius);
             dc.DrawLine(grid, new(x, plot.Top), new(x, plot.Bottom));
-            Text(dc, celsius + "°", x, plot.Bottom + 12, TextAlignment.Center, TextBrush, 10);
+            Text(dc, celsius + "°", x, plot.Bottom + 12, TextAlignment.Center, TextBrush, 11);
         }
 
         var outline = FanCurveMath.Outline(_points, LeadIn, Interpolation);
@@ -319,12 +319,12 @@ public sealed class WpfFanCurveControl : FrameworkElement
         dc.DrawLine(markerPen, new(x, plot.Top), new(x, plot.Bottom));
         int request = FanCurveMath.RequestAt(_points, LeadIn, Interpolation, celsius);
         dc.DrawEllipse(StrongTextBrush, null, new Point(x, Y(request)), 3.5, 3.5);
-        Text(dc, $"{celsius}°", x, plot.Top + 6, TextAlignment.Center, StrongTextBrush, 10, bold: true);
+        Text(dc, $"{celsius}°", x, plot.Top + 6, TextAlignment.Center, StrongTextBrush, 11, bold: true);
     }
 
     private void Bubble(DrawingContext dc, Point anchor, string text)
     {
-        var formatted = Format(text, StrongTextBrush, 11, bold: true);
+        var formatted = Format(text, StrongTextBrush, 12, bold: true);
         double width = formatted.Width + 12, height = formatted.Height + 6;
         double left = Math.Clamp(anchor.X - width / 2, 0, Math.Max(0, ActualWidth - width));
         double top = anchor.Y - height - 10;

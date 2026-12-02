@@ -4,13 +4,13 @@
   <FontFamily x:Key="AppFontFamily">pack://application:,,,/PreySense;component/Fonts/#PreySense Sans, Segoe UI</FontFamily>
   <!-- Numbers and metrics: monospaced so readings line up and do not shift as they change. -->
   <FontFamily x:Key="MonoFontFamily">pack://application:,,,/PreySense;component/Fonts/#PreySense Mono, Consolas</FontFamily>
-  <Double x:Key="FontSizeTitle" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">14</Double>
-  <Double x:Key="FontSizeSection" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">13</Double>
-  <Double x:Key="FontSizeBody" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">13</Double>
-  <Double x:Key="FontSizeControl" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">12</Double>
-  <Double x:Key="FontSizeCaption" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">11.5</Double>
+  <Double x:Key="FontSizeTitle" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">15</Double>
+  <Double x:Key="FontSizeSection" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">14</Double>
+  <Double x:Key="FontSizeBody" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">14</Double>
+  <Double x:Key="FontSizeControl" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">13</Double>
+  <Double x:Key="FontSizeCaption" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">12.5</Double>
   <!-- Aliases kept so existing DynamicResource keys stay valid. -->
-  <Double x:Key="FontSizeTile" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">12</Double>
+  <Double x:Key="FontSizeTile" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">13</Double>
   <Style x:Key="BodyTextStyle" TargetType="{x:Type TextBlock}">
     <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
     <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
