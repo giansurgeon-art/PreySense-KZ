@@ -119,7 +119,7 @@
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                                     <TextBlock Text="Show FPS" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold"/>
                                 </StackPanel>
-                                <controls:RectangularSwitch Grid.Column="1" x:Name="CheckShowFps" Width="56" Height="28" VerticalAlignment="Center" Checked="OverlayContent_Changed" Unchecked="OverlayContent_Changed"/>
+                                <controls:RectangularSwitch Grid.Column="1" x:Name="CheckShowFps" VerticalAlignment="Center" Checked="OverlayContent_Changed" Unchecked="OverlayContent_Changed"/>
                             </Grid>
 
                             <!-- Show CPU Metrics -->

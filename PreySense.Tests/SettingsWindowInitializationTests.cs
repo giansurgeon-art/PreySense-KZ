@@ -59,9 +59,9 @@ public class SettingsWindowInitializationTests
                     Assert.AreEqual("20%", slider.ValueText);
                     slider.Value = 0;
                     Assert.AreEqual("Disabled", slider.ValueText);
-                    Assert.AreEqual(150d, ((SettingDropdownRow)window.FindName("LanguageSelector")).DropdownWidth);
+                    Assert.AreEqual(160d, ((SettingDropdownRow)window.FindName("LanguageSelector")).DropdownWidth);
                     var themes = (SettingDropdownRow)window.FindName("ThemeSelector");
-                    Assert.AreEqual(140d, themes.DropdownWidth);
+                    Assert.AreEqual(160d, themes.DropdownWidth); // All Settings dropdowns share one width.
                     CollectionAssert.AreEqual(new[] { "Dark", "AMOLED", "Light", "Glass", "Nord", "Tokyo Night", "Dracula", "Catppuccin", "Cyberpunk" }, themes.Items
                         .Cast<System.Windows.Controls.ComboBoxItem>().Select(item => (string)item.Content).ToArray());
                     var metrics = new MetricsWindow();

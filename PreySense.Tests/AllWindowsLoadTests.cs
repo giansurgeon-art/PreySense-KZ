@@ -15,6 +15,39 @@ namespace PreySense.Tests;
 public class AllWindowsLoadTests
 {
     private const string ChildFlag = "PREYSENSE_ALL_WINDOWS_SMOKE_CHILD";
+    // Optional: set to a folder to also save a PNG of each window (dark theme) for visual review.
+    private const string RenderDirFlag = "PREYSENSE_RENDER_DIR";
+
+    private static void SaveSnapshot(Window window)
+    {
+        if (Environment.GetEnvironmentVariable(RenderDirFlag) is not { Length: > 0 } dir) return;
+        Directory.CreateDirectory(dir);
+        if (window.Content is not FrameworkElement root) return;
+        if (root.ActualWidth <= 0 || root.ActualHeight <= 0)
+        {
+            // Windows that size to content may not have been measured off-screen yet.
+            double width = !double.IsNaN(window.Width) && window.Width > 0 ? window.Width : 520;
+            root.Measure(new Size(width, double.PositiveInfinity));
+            root.Arrange(new Rect(0, 0, width, root.DesiredSize.Height));
+        }
+        if (root.ActualWidth <= 0 || root.ActualHeight <= 0) return;
+        const double scale = 1.5;
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            (int)Math.Ceiling(root.ActualWidth * scale), (int)Math.Ceiling(root.ActualHeight * scale),
+            96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
+        var visual = new System.Windows.Media.DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            context.DrawRectangle(window.Background ?? System.Windows.Media.Brushes.Black, null,
+                new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            context.DrawRectangle(new System.Windows.Media.VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+        }
+        bitmap.Render(visual);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(dir, window.GetType().Name + ".png"));
+        encoder.Save(file);
+    }
 
     [TestMethod]
     public void FeatureWindows_ApplyTemplatesWithSharedStyles()
@@ -32,6 +65,8 @@ public class AllWindowsLoadTests
             start.ArgumentList.Add("/TestCaseFilter:FullyQualifiedName=" +
                 typeof(AllWindowsLoadTests).FullName + "." + nameof(FeatureWindows_ApplyTemplatesWithSharedStyles));
             start.Environment[ChildFlag] = "1";
+            if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 } renderDir)
+                start.Environment[RenderDirFlag] = renderDir;
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();
             var error = process.StandardError.ReadToEndAsync();
@@ -51,6 +86,14 @@ public class AllWindowsLoadTests
             try
             {
                 app.InitializeComponent();
+                // Closing the first window must not shut the application down before the others load.
+                app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
+                    PreySense.Frontend.Services.Motion.DisabledForSnapshots = true;
+                if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
+                    PreySense.Frontend.Services.ThemeManager.Apply(PreySense.Core.Configuration.ApplicationTheme.Dark, persist: false);
+                // Mock hardware so bound windows lay out with realistic content.
+                using var viewModel = new PreySense.Frontend.ViewModels.MainViewModel(new PreySense.Core.Services.MockHardwareService());
                 Func<Window>[] factories =
                 [
                     () => new SettingsWindow(), () => new ModeSettingsWindow(), () => new FanCurveWindow(),
@@ -64,11 +107,19 @@ public class AllWindowsLoadTests
                     try
                     {
                         window = create();
+                        if (window is not CustomModalDialog) window.DataContext = viewModel;
                         window.ShowActivated = false;
                         window.ShowInTaskbar = false;
                         window.Left = -20000;
                         window.Show();
                         window.UpdateLayout();
+                        if (window.FindName("CustomOption") is System.Windows.Controls.RadioButton custom)
+                        {
+                            // Render the fan curve editor, the densest state of that window.
+                            custom.IsChecked = true;
+                            window.UpdateLayout();
+                        }
+                        SaveSnapshot(window);
                     }
                     catch (Exception ex)
                     {

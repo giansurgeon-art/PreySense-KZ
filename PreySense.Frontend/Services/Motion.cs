@@ -40,8 +40,11 @@ public static class Motion
         return easing;
     }
 
+    /// <summary>Tests that render windows to images set this so every transition lands on its final state.</summary>
+    internal static bool DisabledForSnapshots { get; set; }
+
     internal static bool IsAllowed(FrameworkElement element) =>
-        SystemParameters.ClientAreaAnimation && element.IsLoaded && element.IsVisible &&
+        !DisabledForSnapshots && SystemParameters.ClientAreaAnimation && element.IsLoaded && element.IsVisible &&
         Window.GetWindow(element)?.WindowState != WindowState.Minimized;
 
     public static readonly DependencyProperty BackgroundProperty = DependencyProperty.RegisterAttached(

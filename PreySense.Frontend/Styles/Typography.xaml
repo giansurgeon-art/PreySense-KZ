@@ -15,9 +15,10 @@
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- Hierarchy: section/group titles 14 SemiBold; setting labels 13 Regular; values 13 SemiBold. -->
   <Style x:Key="OriginalSectionTitleStyle" TargetType="{x:Type TextBlock}">
     <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSection}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -42,7 +43,7 @@
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
   <Style x:Key="SettingLabelStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BodyTextStyle}">
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Padding" Value="0" />
@@ -57,6 +58,13 @@
     <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <!-- Unit after a value box: fixed width keeps the boxes of consecutive rows aligned. -->
+  <Style x:Key="ValueUnitTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BodyTextStyle}">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="MinWidth" Value="30" />
+    <Setter Property="TextAlignment" Value="Left" />
   </Style>
   <Style x:Key="WindowTitleTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BodyTextStyle}">
     <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />

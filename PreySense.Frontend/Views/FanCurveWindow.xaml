@@ -14,11 +14,40 @@
             <StackPanel Margin="{StaticResource WindowContentMargin}">
                 <controls:SettingDropdownRow x:Name="ProfileRow" Title="Profile Mode"
                     ItemsSource="{Binding FanCurveModeNames}" DropdownWidth="140" Margin="0,0,0,12"/>
-                <UniformGrid Columns="3" Margin="{StaticResource StandardSectionMargin}">
-                    <RadioButton x:Name="AutoOption" Content="Auto" GroupName="FanControl" Style="{StaticResource SegmentedTabRadioStyle}" Checked="FanMode_Changed"/>
-                    <RadioButton x:Name="MaxOption" Content="Max" GroupName="FanControl" Style="{StaticResource SegmentedTabRadioStyle}" Checked="FanMode_Changed"/>
-                    <RadioButton x:Name="CustomOption" Content="Custom" GroupName="FanControl" Style="{StaticResource SegmentedTabRadioStyle}" Checked="FanMode_Changed"/>
-                </UniformGrid>
+                <!-- Same segmented look as the CPU/GPU switcher below: one track, one sliding selection pill. -->
+                <Border Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Margin="{StaticResource StandardSectionMargin}">
+                    <Grid>
+                        <UniformGrid Columns="3" IsHitTestVisible="False">
+                            <Border CornerRadius="6" Margin="3,0" Background="{DynamicResource SelectedFillBrush}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="services:Motion.SegmentIndex" Value="0"/>
+                                        <Setter Property="Visibility" Value="Hidden"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=AutoOption}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=MaxOption}" Value="True">
+                                                <Setter Property="services:Motion.SegmentIndex" Value="1"/>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=CustomOption}" Value="True">
+                                                <Setter Property="services:Motion.SegmentIndex" Value="2"/>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Border Style="{StaticResource SelectionUnderlineStyle}" Margin="0,0,0,3" Opacity="1"/>
+                            </Border>
+                        </UniformGrid>
+                        <UniformGrid Columns="3">
+                            <RadioButton x:Name="AutoOption" Content="Auto" GroupName="FanControl" Style="{StaticResource SegmentedTabOptionStyle}" Checked="FanMode_Changed"/>
+                            <RadioButton x:Name="MaxOption" Content="Max" GroupName="FanControl" Style="{StaticResource SegmentedTabOptionStyle}" Checked="FanMode_Changed"/>
+                            <RadioButton x:Name="CustomOption" Content="Custom" GroupName="FanControl" Style="{StaticResource SegmentedTabOptionStyle}" Checked="FanMode_Changed"/>
+                        </UniformGrid>
+                    </Grid>
+                </Border>
                 <StackPanel x:Name="CustomContent">
                 <controls:LabeledTabSwitcher x:Name="FanTabs" Margin="{StaticResource StandardSectionMargin}"
                     LeftText="CPU Fan" RightText="GPU Fan"
@@ -56,9 +85,9 @@
                             <TextBlock Text="Estimated RPM" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBox x:Name="ManualEstimatedRpmReading" Text="—" IsReadOnly="True" IsReadOnlyCaretVisible="False"
-                                         Focusable="False" IsTabStop="False" MinWidth="72"
+                                         Focusable="False" IsTabStop="False" 
                                          Style="{DynamicResource CompactValueTextBoxStyle}"/>
-                                <TextBlock Text="RPM" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                <TextBlock Text="RPM" Style="{DynamicResource ValueUnitTextStyle}"/>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
@@ -72,9 +101,9 @@
                         <TextBlock Text="Estimated RPM" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBox x:Name="EstimatedRpmReading" Text="—" IsReadOnly="True" IsReadOnlyCaretVisible="False"
-                                     Focusable="False" IsTabStop="False" MinWidth="72"
+                                     Focusable="False" IsTabStop="False" 
                                      Style="{DynamicResource CompactValueTextBoxStyle}"/>
-                            <TextBlock Text="RPM" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                            <TextBlock Text="RPM" Style="{DynamicResource ValueUnitTextStyle}"/>
                         </StackPanel>
                     </Grid>
                     <!-- Per-mode follow behavior; saved with the curve. -->

@@ -73,7 +73,7 @@
                                         <TextBlock Text="CPU Boost Tuning" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                     </StackPanel>
                                     <controls:RectangularSwitch x:Name="SwitchApplyCpuBoost" Grid.Column="1"
-                                        Width="56" Height="28" VerticalAlignment="Center"
+                                        VerticalAlignment="Center"
                                         AutomationProperties.AutomationId="EnableCpuBoost"
                                         AutomationProperties.Name="Apply CPU boost"
                                         Checked="ApplyLimitsToggle_Changed" Unchecked="ApplyLimitsToggle_Changed"/>
@@ -98,7 +98,7 @@
                                         <TextBlock Text="CPU Power Limits" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                     </StackPanel>
                                     <controls:RectangularSwitch x:Name="SwitchApplyCpuLimits" Grid.Column="1"
-                                        Width="56" Height="28" VerticalAlignment="Center"
+                                        VerticalAlignment="Center"
                                         AutomationProperties.AutomationId="EnableCpuPowerLimits"
                                         AutomationProperties.Name="Apply CPU power limits"
                                         Checked="ApplyLimitsToggle_Changed" Unchecked="ApplyLimitsToggle_Changed"/>
@@ -154,7 +154,7 @@
                                         <TextBlock Text="GPU Power Limit" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                     </StackPanel>
                                     <controls:RectangularSwitch x:Name="SwitchApplyGpuLimits" Grid.Column="1"
-                                        Width="56" Height="28" VerticalAlignment="Center"
+                                        VerticalAlignment="Center"
                                         AutomationProperties.AutomationId="EnableGpuPowerLimits"
                                         AutomationProperties.Name="Apply GPU power limits"
                                         Checked="ApplyLimitsToggle_Changed" Unchecked="ApplyLimitsToggle_Changed"/>

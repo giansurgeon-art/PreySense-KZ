@@ -39,7 +39,7 @@
 
                             <controls:SettingDropdownRow x:Name="LanguageSelector"
                                                          Title="Language"
-                                                         DropdownWidth="150"
+                                                         DropdownWidth="160"
                                                          SelectionChanged="LanguageSelector_SelectionChanged">
                                 <ComboBoxItem Content="English" Tag="en-US"/>
                                 <ComboBoxItem Content="Simplified Chinese" Tag="zh-CN"/>
@@ -49,7 +49,7 @@
                                 <ComboBoxItem Content="Turkish" Tag="tr-TR"/>
                             </controls:SettingDropdownRow>
 
-                            <controls:SettingDropdownRow x:Name="ThemeSelector" Title="Theme" DropdownWidth="140"
+                            <controls:SettingDropdownRow x:Name="ThemeSelector" Title="Theme" DropdownWidth="160"
                                                          SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}">
                                 <ComboBoxItem Content="Dark"/>
                                 <ComboBoxItem Content="AMOLED"/>

@@ -47,7 +47,7 @@
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                            <controls:RectangularSwitch Grid.Column="1" Width="56" Height="28" HorizontalAlignment="Right" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            <controls:RectangularSwitch Grid.Column="1" HorizontalAlignment="Right" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                       Checked="GameEnabled_Changed" Unchecked="GameEnabled_Changed"/>
                                         </Grid>
                                     </DataTemplate>

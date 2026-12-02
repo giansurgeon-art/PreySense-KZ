@@ -62,8 +62,26 @@ upstream v3.3.0), keeping the fork side on conflicts, then removing what depends
       `SettingValueRow`, `WindowTitleBar` (fork tray icon kept), `RectangularSwitch`, `LabeledTabSwitcher`, `ColorSwatchPicker`
 - [x] New test: every feature window loads and applies its templates with the shared styles
 - [x] Fixed flaky `ExpiredSnapshot_IsMarkedInvalidAfterStaleThreshold` (raced the master timer)
+- [x] Selection made consistent: lighter fill + accent underline everywhere; dashboard mode tiles underline in
+      each mode's color (no more outlines); sliding pill for CPU/GPU, 100%/80% and Auto/Max/Custom
+- [x] Visual review pass with rendered windows (see "UI review" below): footer margins restored, flat sections
+      restored (upstream's card padding misaligned content), group dividers restored, section titles 14 SemiBold
+      vs labels 13 Regular, switches show On with an accent track, per-instance switch sizes removed, value
+      boxes/units aligned with a fixed unit column, Settings dropdowns one width
 - [ ] Checked on the laptop by the user, including Spanish text fitting with the larger body size
 - [ ] Theme swatch previews in the theme dropdown (`ThemeChoiceTemplate` is in place; needs fork theme colors)
+
+## UI review
+
+Every feature window can be rendered to PNG (dark theme, mock hardware, animations off) for review:
+
+```powershell
+$env:PREYSENSE_ALL_WINDOWS_SMOKE_CHILD='1'; $env:PREYSENSE_RENDER_DIR='<folder>'
+dotnet test PreySense.Tests\PreySense.Tests.csproj -c Release --filter "FullyQualifiedName~AllWindowsLoadTests"
+```
+
+Review the renders after any UI change before handing a build over. The dashboard (MainWindow) is not
+rendered because its constructor creates the tray icon.
 
 ## Phase 4 — Fan curves
 

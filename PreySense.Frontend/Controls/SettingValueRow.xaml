@@ -48,11 +48,10 @@
                     <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.ChevronDown}" Width="12" Height="12"/>
                 </RepeatButton>
             </StackPanel>
+            <!-- Fixed unit column so value boxes line up across rows whatever the unit (%, °C, s, RPM). -->
             <TextBlock Grid.Column="2"
                        Text="{Binding Unit, ElementName=RootValueRow}"
-                       Margin="6,0,0,0"
-                       VerticalAlignment="Center"
-                       FontWeight="SemiBold" />
+                       Style="{DynamicResource ValueUnitTextStyle}" />
         </Grid>
     </Grid>
 </UserControl>
