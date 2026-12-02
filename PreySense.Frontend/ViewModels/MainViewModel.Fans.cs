@@ -282,8 +282,8 @@ public partial class MainViewModel
                 return;
             }
             int gpuTemp = telemetry.GpuTemp is > 0 and <= 125 ? telemetry.GpuTemp : 0;
-            var (cpu, gpu, _) = _fanFollower.Evaluate(
-                telemetry.CpuTemp, gpuTemp, _runningFanProfile.Stages);
+            var (cpu, gpu, _) = _fanFollower.EvaluateProfile(
+                telemetry.CpuTemp, gpuTemp, _runningFanProfile);
             _fanControllerState = FanControllerState.Following;
             if (_sentCpuFan == cpu && _sentGpuFan == gpu) return;
             _fanOverrideActive = true;

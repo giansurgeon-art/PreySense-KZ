@@ -77,6 +77,15 @@
                             <TextBlock Text="RPM" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Grid>
+                    <!-- Per-mode follow behavior; saved with the curve. -->
+                    <controls:SettingDropdownRow x:Name="RowInterpolation" Title="Curve Interpolation" DropdownWidth="140"
+                        SelectionChanged="CurveBehavior_Changed"/>
+                    <controls:SettingValueRow x:Name="RowHysteresis" Title="Temperature Hysteresis" Minimum="0" Maximum="10" Unit="&#xB0;C"
+                        ValueCommitted="CurveBehavior_Committed"
+                        ToolTip="How far the temperature must fall before the fans slow down."/>
+                    <controls:SettingValueRow x:Name="RowDecreaseDelay" Title="Fan Speed Decrease Delay" Minimum="0" Maximum="30" Unit="s"
+                        ValueCommitted="CurveBehavior_Committed"
+                        ToolTip="How long a lower fan speed must hold before it is applied."/>
                 </StackPanel>
                 </StackPanel>
                 </StackPanel>

@@ -30,6 +30,7 @@ public partial class FanCurveWindow : Window
     public FanCurveWindow()
     {
         InitializeComponent();
+        RowInterpolation.ItemsSource = new[] { LocalizationService.Translate("Stepped"), LocalizationService.Translate("Linear") };
         MaxHeight = SystemParameters.WorkArea.Height - 40;
         _fanTelemetry.SnapshotAvailable += OnFanWindowSnapshot;
         DataContextChanged += (_, _) =>
@@ -119,6 +120,7 @@ public partial class FanCurveWindow : Window
         CustomOption.IsChecked = _profile.ControlMode == FanControlMode.Custom;
         Curve.SelectedIndex = -1;
         SyncManualSlider();
+        SyncCurveBehavior();
         _loading = false;
         UpdateEditor();
         SyncCurve();
@@ -183,6 +185,7 @@ public partial class FanCurveWindow : Window
         Curve.Temperatures = _temperatureLabels;
         Curve.Values = _dutyValues;
         Curve.LeadInDuty = _leadInDuty;
+        Curve.Linear = _profile.Interpolation == FanCurveInterpolation.Linear;
         int visible = previousStage < 0 ? -1 : _visibleStageIndices.IndexOf(previousStage);
         Curve.SelectedIndex = visible;
         Curve.InvalidateVisual();
@@ -261,6 +264,25 @@ public partial class FanCurveWindow : Window
         UpdateRpmEstimate();
         _loading = false;
         UpdateEditor();
+    }
+
+    private void SyncCurveBehavior()
+    {
+        RowInterpolation.SelectedIndex = (int)_profile.Interpolation;
+        RowHysteresis.Value = _profile.HysteresisCelsius;
+        RowDecreaseDelay.Value = _profile.DecreaseDelaySeconds;
+    }
+
+    private void CurveBehavior_Changed(object sender, SelectionChangedEventArgs e) => CurveBehavior_Committed(sender, e);
+
+    private void CurveBehavior_Committed(object? sender, EventArgs e)
+    {
+        if (_loading || CustomOption.IsChecked != true) return;
+        _profile.Interpolation = RowInterpolation.SelectedIndex == 1 ? FanCurveInterpolation.Linear : FanCurveInterpolation.Stepped;
+        _profile.HysteresisCelsius = Math.Clamp((int)Math.Round(RowHysteresis.Value), 0, FanCurveProfile.MaxHysteresisCelsius);
+        _profile.DecreaseDelaySeconds = Math.Clamp((int)Math.Round(RowDecreaseDelay.Value), 0, FanCurveProfile.MaxDecreaseDelaySeconds);
+        SyncCurve();
+        SaveDraft();
     }
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -493,6 +515,9 @@ public partial class FanCurveWindow : Window
                         _ => cfg.Fans.Balanced
                     };
                     fanMode.ControlMode = (int)saved.ControlMode;
+                    fanMode.Interpolation = (int)saved.Interpolation;
+                    fanMode.HysteresisCelsius = saved.HysteresisCelsius;
+                    fanMode.DecreaseDelaySeconds = saved.DecreaseDelaySeconds;
                     fanMode.Stages = saved.Stages.Select(stage =>
                         new PreySense.Core.Configuration.FanStageConfig(stage)).ToArray();
                 }

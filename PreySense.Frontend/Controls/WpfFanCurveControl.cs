@@ -39,6 +39,11 @@ public sealed class WpfFanCurveControl : FrameworkElement
     public Brush GridBrush { get => (Brush)GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
     public Brush Surface { get => (Brush)GetValue(SurfaceProperty); set => SetValue(SurfaceProperty, value); }
 
+    public static readonly DependencyProperty LinearProperty = DependencyProperty.Register(
+        nameof(Linear), typeof(bool), typeof(WpfFanCurveControl), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+    /// <summary>Draw straight ramps between points instead of steps (matches the follower's Linear mode).</summary>
+    public bool Linear { get => (bool)GetValue(LinearProperty); set => SetValue(LinearProperty, value); }
+
     private int _selectedIndex = -1;
     public int SelectedIndex
     {
@@ -144,6 +149,11 @@ public sealed class WpfFanCurveControl : FrameworkElement
         {
             Point previous = At(i - 1, Values[i - 1]);
             Point next = At(i, Values[i]);
+            if (Linear)
+            {
+                dc.DrawLine(line, previous, next);
+                continue;
+            }
             dc.DrawLine(line, previous, new(next.X, previous.Y));
             if (Math.Abs(previous.Y - next.Y) > 0.5)
                 dc.DrawLine(line, new(next.X, previous.Y), next);

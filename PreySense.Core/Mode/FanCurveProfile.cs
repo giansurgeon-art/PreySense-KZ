@@ -4,9 +4,15 @@ namespace PreySense.Mode;
 
 public enum FanControlMode { Auto = 0, Max = 1, Custom = 2 }
 
+/// <summary>Stepped holds each point's request until the next point; Linear ramps between points.</summary>
+public enum FanCurveInterpolation { Stepped = 0, Linear = 1 }
+
 public sealed class FanCurveProfile
 {
     public const int StageCount = 12;
+    public const int DefaultHysteresisCelsius = 3;
+    public const int MaxHysteresisCelsius = 10;
+    public const int MaxDecreaseDelaySeconds = 30;
     public static bool ValidTemperatures(int cpu, int gpu) => cpu is > 0 and <= 125;
     public static int CoolingTemperature(int cpu, int gpu) => gpu is > 0 and <= 125 ? Math.Max(cpu, gpu) : cpu;
 
@@ -17,6 +23,9 @@ public sealed class FanCurveProfile
     public int ManualCpuDutyPercent { get; set; } = 0;
     public int ManualGpuDutyPercent { get; set; } = 0;
     public FanStage[] Stages { get; set; } = DefaultRequestStages(1);
+    public FanCurveInterpolation Interpolation { get; set; } = FanCurveInterpolation.Stepped;
+    public int HysteresisCelsius { get; set; } = DefaultHysteresisCelsius;
+    public int DecreaseDelaySeconds { get; set; }
 
     /// <summary>Factory ZBJ-KQ EC 1.08 variant-0 stage tables (RPM targets, rise/fall °C).</summary>
     public static FanStage[] DefaultStages(byte mode) => mode switch
@@ -52,6 +61,9 @@ public sealed class FanCurveProfile
         UseSlider = UseSlider,
         ManualCpuDutyPercent = ManualCpuDutyPercent,
         ManualGpuDutyPercent = ManualGpuDutyPercent,
+        Interpolation = Interpolation,
+        HysteresisCelsius = HysteresisCelsius,
+        DecreaseDelaySeconds = DecreaseDelaySeconds,
         Stages = Clone(Stages)
     };
 
@@ -64,6 +76,9 @@ public sealed class FanCurveProfile
         GpuMaxRpm = Math.Clamp(GpuMaxRpm, 1, ushort.MaxValue);
         ManualCpuDutyPercent = Math.Clamp(ManualCpuDutyPercent, 0, 100);
         ManualGpuDutyPercent = Math.Clamp(ManualGpuDutyPercent, 0, 100);
+        if (!Enum.IsDefined(Interpolation)) Interpolation = FanCurveInterpolation.Stepped;
+        HysteresisCelsius = Math.Clamp(HysteresisCelsius, 0, MaxHysteresisCelsius);
+        DecreaseDelaySeconds = Math.Clamp(DecreaseDelaySeconds, 0, MaxDecreaseDelaySeconds);
         Stages = NormalizeStages(Stages, mode, CpuMaxRpm, GpuMaxRpm);
     }
 
@@ -200,6 +215,9 @@ public static class FanCurveStorage
             profile.UseSlider = fanMode.UseSlider;
             profile.ManualCpuDutyPercent = fanMode.ManualCpuDutyPercent;
             profile.ManualGpuDutyPercent = fanMode.ManualGpuDutyPercent;
+            profile.Interpolation = (FanCurveInterpolation)fanMode.Interpolation;
+            profile.HysteresisCelsius = fanMode.HysteresisCelsius;
+            profile.DecreaseDelaySeconds = fanMode.DecreaseDelaySeconds;
             if (fanMode.Stages is { Length: > 0 } stages)
                 profile.Stages = stages.Select(stage => stage?.ToFanStage(profile.CpuMaxRpm, profile.GpuMaxRpm) ?? new FanStage
                 {
@@ -234,6 +252,9 @@ public static class FanCurveStorage
             fanMode.UseSlider = saved.UseSlider;
             fanMode.ManualCpuDutyPercent = saved.ManualCpuDutyPercent;
             fanMode.ManualGpuDutyPercent = saved.ManualGpuDutyPercent;
+            fanMode.Interpolation = (int)saved.Interpolation;
+            fanMode.HysteresisCelsius = saved.HysteresisCelsius;
+            fanMode.DecreaseDelaySeconds = saved.DecreaseDelaySeconds;
             fanMode.Stages = saved.Stages.Select(stage =>
                 new PreySense.Core.Configuration.FanStageConfig(stage)).ToArray();
         });

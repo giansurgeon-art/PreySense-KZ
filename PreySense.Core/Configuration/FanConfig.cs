@@ -113,6 +113,15 @@ namespace PreySense.Core.Configuration
 
         public int ManualGpuDutyPercent { get; set; } = 0;
 
+        /// <summary>Custom curve shape: 0 = Stepped (factory-style plateaus), 1 = Linear between points.</summary>
+        public int Interpolation { get; set; } = 0;
+
+        /// <summary>Degrees the temperature must fall before the fan request drops (0-10 °C).</summary>
+        public int HysteresisCelsius { get; set; } = FanCurveProfile.DefaultHysteresisCelsius;
+
+        /// <summary>Seconds a lower fan request must persist before it is applied (0-30 s).</summary>
+        public int DecreaseDelaySeconds { get; set; } = 0;
+
         private FanStageConfig[]? _stages;
 
         /// <summary>Reachable stages, including the terminal plateau; unused EC slots are omitted.</summary>
@@ -148,6 +157,9 @@ namespace PreySense.Core.Configuration
             UseSlider = profile.UseSlider,
             ManualCpuDutyPercent = profile.ManualCpuDutyPercent,
             ManualGpuDutyPercent = profile.ManualGpuDutyPercent,
+            Interpolation = (int)profile.Interpolation,
+            HysteresisCelsius = profile.HysteresisCelsius,
+            DecreaseDelaySeconds = profile.DecreaseDelaySeconds,
             Stages = profile.Stages.Select(s => new FanStageConfig(s)).ToArray()
         };
 
@@ -157,6 +169,9 @@ namespace PreySense.Core.Configuration
             UseSlider = UseSlider,
             ManualCpuDutyPercent = ManualCpuDutyPercent,
             ManualGpuDutyPercent = ManualGpuDutyPercent,
+            Interpolation = Interpolation,
+            HysteresisCelsius = HysteresisCelsius,
+            DecreaseDelaySeconds = DecreaseDelaySeconds,
             _stages = _stages?.Select(s => s?.Clone()!).ToArray()
         };
     }
