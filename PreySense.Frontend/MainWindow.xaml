@@ -397,8 +397,8 @@
           </StackPanel>
         </Border>
       </StackPanel>
-      <!-- Navigation dock: the footer buttons sit on the same sunken track as the selectors and pills. -->
-      <Border Grid.Row="2" Margin="14,10,14,14" Padding="4" CornerRadius="10" Background="{DynamicResource ControlTrackBrush}">
+      <!-- Navigation buttons; only live readings (the header pills) use the sunken track. -->
+      <Border Grid.Row="2" Margin="14,10,14,14">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="36"/>
