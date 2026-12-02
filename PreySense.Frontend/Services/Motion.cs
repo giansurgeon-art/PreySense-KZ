@@ -45,7 +45,27 @@ public static class Motion
 
     internal static bool IsAllowed(FrameworkElement element) =>
         !DisabledForSnapshots && SystemParameters.ClientAreaAnimation && element.IsLoaded && element.IsVisible &&
-        Window.GetWindow(element)?.WindowState != WindowState.Minimized;
+        !IsJustShown(element) && Window.GetWindow(element)?.WindowState != WindowState.Minimized;
+
+    // A state that arrives while a control is just appearing (e.g. a per-device setting loaded as its editor is
+    // shown) is where the control already is, not a change the user made: it is placed without animating.
+    private const long ShowSettleMs = 250;
+    private static readonly DependencyProperty ShownAtProperty = DependencyProperty.RegisterAttached(
+        "ShownAt", typeof(long), typeof(Motion), new PropertyMetadata(-1L));
+
+    private static void TrackShown(FrameworkElement element)
+    {
+        if ((long)element.GetValue(ShownAtProperty) != -1L) return;
+        element.SetValue(ShownAtProperty, 0L);
+        element.IsVisibleChanged += (_, args) =>
+        {
+            if ((bool)args.NewValue) element.SetValue(ShownAtProperty, Environment.TickCount64);
+        };
+    }
+
+    private static bool IsJustShown(FrameworkElement element) =>
+        (long)element.GetValue(ShownAtProperty) is var shownAt && shownAt > 0
+        && Environment.TickCount64 - shownAt < ShowSettleMs;
 
     public static readonly DependencyProperty BackgroundProperty = DependencyProperty.RegisterAttached(
         "Background", typeof(Brush), typeof(Motion), new PropertyMetadata(null, OnBackgroundChanged));
@@ -69,6 +89,7 @@ public static class Motion
     {
         if (target is not Border border)
             return;
+        TrackShown(border);
 
         if (_refreshingTheme || !border.IsEnabled || !IsAllowed(border) ||
             border.GetValue(property) is not SolidColorBrush previous || value is not SolidColorBrush next)
@@ -151,6 +172,7 @@ public static class Motion
             indicator.Unloaded -= OnIndicatorUnloaded;
             indicator.IsVisibleChanged -= OnIndicatorVisibilityChanged;
         }
+        TrackShown(indicator);
         PositionIndicator(indicator, animate: (int)args.OldValue >= 0);
     }
 
@@ -168,6 +190,8 @@ public static class Motion
         if (!(bool)args.NewValue)
             PositionIndicator((FrameworkElement)sender, animate: false);
     }
+
+
 
     private static void PositionIndicator(FrameworkElement indicator, bool animate)
     {

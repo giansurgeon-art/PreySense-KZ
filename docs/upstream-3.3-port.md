@@ -68,7 +68,10 @@ upstream v3.3.0), keeping the fork side on conflicts, then removing what depends
       restored (upstream's card padding misaligned content), group dividers restored, section titles 14 SemiBold
       vs labels 13 Regular, switches show On with an accent track, per-instance switch sizes removed, value
       boxes/units aligned with a fixed unit column, Settings dropdowns one width
-- [ ] Checked on the laptop by the user, including Spanish text fitting with the larger body size
+- [x] Lighting device tabs (Zone Keyboard / Turbo Key / Cover Logo) on the sliding segmented selector
+- [x] Motion skips animating state that arrives as a control appears (per-device Sync switch re-animated on
+      every switch to Turbo Key)
+- [x] Checked on the laptop by the user
 - [ ] Theme swatch previews in the theme dropdown (`ThemeChoiceTemplate` is in place; needs fork theme colors)
 
 ## UI review
