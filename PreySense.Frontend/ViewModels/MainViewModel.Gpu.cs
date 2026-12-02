@@ -223,8 +223,12 @@ namespace PreySense.Frontend.ViewModels
                 try
                 {
                     System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
-                    if (System.Windows.Application.Current != null)
+                    if (System.Windows.Application.Current is App app &&
+                        ReferenceEquals(_dispatcher, app.Dispatcher) &&
+                        !_dispatcher.HasShutdownStarted)
+                    {
                         await _dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    }
                     if (_hw is ProductionHardwareService) await Task.Run(NvmlHelper.Shutdown);
                     var (ok, msg) = await Task.Run(() => _hw.SetDdsMode(targetDdsMode));
                     if (!ok)
@@ -316,7 +320,7 @@ namespace PreySense.Frontend.ViewModels
 
         private static bool ConfirmGpuRestart(string message, string title, string subtitle)
         {
-            if (System.Windows.Application.Current?.Dispatcher == null)
+            if (System.Windows.Application.Current is not App app || app.Dispatcher == null)
                 return false;
 
             bool? dialogResult = false;
@@ -328,7 +332,7 @@ namespace PreySense.Frontend.ViewModels
                 {
                     var dialog = new Views.CustomModalDialog
                     {
-                        Owner = System.Windows.Application.Current?.MainWindow,
+                        Owner = app.MainWindow,
                         Title = title,
                         HeaderSubtitle = subtitle,
                         Message = message,
@@ -342,10 +346,10 @@ namespace PreySense.Frontend.ViewModels
                 }
             }
 
-            if (System.Windows.Application.Current.Dispatcher.CheckAccess())
+            if (app.Dispatcher.CheckAccess())
                 Show();
             else
-                System.Windows.Application.Current.Dispatcher.Invoke(Show);
+                app.Dispatcher.Invoke(Show);
 
             return dialogResult == true;
         }

@@ -260,6 +260,11 @@ namespace PreySense.Frontend.Services
             }
         }
 
+        public bool TryGetKeyboardBacklightStatus(out PreySense.Core.Hardware.AcerEcHidBacklight.Status status) =>
+            _wmi.TryGetEcHidKeyboardStatus(out status);
+
+        public void NoteKeyboardBrightness(byte brightness) => _wmi.NoteBrightness(brightness);
+
         public int GetUsbChargingLevel() => _wmi.GetUsbChargingLevel();
         public void SetUsbChargingLevel(int percent) => _wmi.SetUsbChargingLevel(percent);
 

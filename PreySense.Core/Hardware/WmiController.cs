@@ -208,7 +208,11 @@ namespace PreySense.Helpers
         private readonly Lazy<EnekRgbClient> _enekRgbClient = new(() => new EnekRgbClient(), true);
         private readonly Lazy<PreySense.Core.Hardware.AcerEcHidBacklight> _ecHidBacklight = new(() => new(), true);
         private int? _ledTimeoutSeconds;
+        private bool _hardwareTimeoutSuppressed;
         private volatile int _appliedKeyboardBrightness = -1;
+        internal Func<PreySense.Core.Hardware.AcerEcHidBacklight.Status?>? EcHidStatusReader { get; set; }
+        internal Func<int, int, bool>? EcHidBacklightWriter { get; set; }
+        internal int AppliedKeyboardBrightness => _appliedKeyboardBrightness;
         private CustomLightingEffectsEngine? _attachedEffects;
         private readonly Lazy<CustomLightingEffectsEngine> _customEffects;
         private readonly Lazy<OemLightingController> _oemLighting = new(() => new OemLightingController(), true);
@@ -305,7 +309,20 @@ namespace PreySense.Helpers
 
         public void NoteBrightness(byte brightness)
         {
-            _brightness = (byte)Math.Clamp((int)brightness, 0, 100);
+            byte clamped = (byte)Math.Clamp((int)brightness, 0, 100);
+            _brightness = clamped;
+            _appliedKeyboardBrightness = clamped;
+        }
+
+        public bool TryGetEcHidKeyboardStatus(out PreySense.Core.Hardware.AcerEcHidBacklight.Status status)
+        {
+            if (EcHidStatusReader is not null)
+            {
+                var read = EcHidStatusReader();
+                status = read ?? default;
+                return read.HasValue;
+            }
+            return _ecHidBacklight.Value.TryGet(out status);
         }
 
         public void SetBrightness(byte brightness)
@@ -646,15 +663,62 @@ namespace PreySense.Helpers
         {
             seconds = Math.Max(0, seconds);
             _ledTimeoutSeconds = seconds;
+            if (IsSoftwareEffectRunning && seconds > 0)
+            {
+                // Software effect owns the idle countdown; keep hardware timeout suppressed.
+                (_attachedEffects ?? (_customEffects?.IsValueCreated == true ? _customEffects.Value : null))?.SetIdleTimeoutSeconds(seconds);
+                SuppressHardwareTimeout();
+                return;
+            }
+            _hardwareTimeoutSuppressed = false;
+            ApplyHardwareTimeoutSeconds(seconds);
+        }
+
+        internal void SuppressHardwareTimeout()
+        {
+            if (_hardwareTimeoutSuppressed)
+                return;
+            _hardwareTimeoutSuppressed = true;
+            ApplyHardwareTimeoutSeconds(0);
+        }
+
+        internal void RestoreHardwareTimeout()
+        {
+            if (!_hardwareTimeoutSuppressed || IsSoftwareEffectRunning)
+                return;
+            _hardwareTimeoutSuppressed = false;
+            if (_ledTimeoutSeconds is int seconds && seconds > 0)
+                ApplyHardwareTimeoutSeconds(seconds);
+        }
+
+        private void ApplyHardwareTimeoutSeconds(int seconds)
+        {
             ulong val = seconds > 0 ? (((ulong)seconds << 40) | 0x088402ul) : 0x88402ul;
             bool wmiApplied = SendApgeCommand(AcerWmi.ApgeMethods.SetFunction, val).HasValue;
             // Acer's services arm the EC countdown through the EC HID channel; the APGe value alone
             // is stored but never turns off ENE-lit keyboards such as the PHN16-73.
-            int appliedBrightness = _appliedKeyboardBrightness;
-            bool hidApplied = TrySetEcHidKeyboardTimeout(seconds, appliedBrightness >= 0 ? appliedBrightness : _brightness);
+            int brightnessToSend = ResolveTimeoutBrightness();
+            bool hidApplied = TrySetEcHidKeyboardTimeout(seconds, brightnessToSend);
             if (!wmiApplied && !hidApplied)
                 throw new InvalidOperationException("Acer firmware setting could not be applied.");
             AppLogger.Log($"Keyboard LED backlight timeout: {(seconds > 0 ? $"{seconds}s" : "Always On (Disabled)")}");
+        }
+
+        private int ResolveTimeoutBrightness()
+        {
+            int applied = _appliedKeyboardBrightness;
+            if (applied >= 0)
+                return Math.Clamp(applied, 0, 100);
+
+            if (TryGetEcHidKeyboardStatus(out var ecStatus) && (ecStatus.Enabled || ecStatus.Brightness > 0))
+            {
+                int confirmed = Math.Clamp(ecStatus.Brightness, 0, 100);
+                _appliedKeyboardBrightness = confirmed;
+                _brightness = (byte)confirmed;
+                return confirmed;
+            }
+
+            return _brightness;
         }
 
         public void ApplyLightingDevice(string deviceId, DeviceLightingConfig settings)
@@ -670,16 +734,20 @@ namespace PreySense.Helpers
         /// </summary>
         private void RearmKeyboardTimeout(int brightness)
         {
-            _appliedKeyboardBrightness = brightness;
+            int clamped = Math.Clamp(brightness, 0, 100);
+            _appliedKeyboardBrightness = clamped;
+            _brightness = (byte)clamped;
             if (_ledTimeoutSeconds is not int seconds || IsSoftwareEffectRunning) return;
-            TrySetEcHidKeyboardTimeout(seconds, brightness);
+            TrySetEcHidKeyboardTimeout(seconds, clamped);
         }
 
         private bool IsSoftwareEffectRunning =>
-            (_attachedEffects ?? (_customEffects.IsValueCreated ? _customEffects.Value : null))?.IsRunning == true;
+            (_attachedEffects ?? (_customEffects?.IsValueCreated == true ? _customEffects.Value : null))?.IsRunning == true;
 
         private bool TrySetEcHidKeyboardTimeout(int seconds, int brightness) =>
-            _ecHidBacklight.Value.TrySet(brightness, seconds);
+            EcHidBacklightWriter is not null
+                ? EcHidBacklightWriter(brightness, seconds)
+                : _ecHidBacklight.Value.TrySet(brightness, seconds);
 
         public int GetUsbChargingLevel()
         {

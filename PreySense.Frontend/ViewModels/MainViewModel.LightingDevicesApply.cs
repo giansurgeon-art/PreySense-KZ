@@ -91,7 +91,12 @@ public partial class MainViewModel
                         // device profile must not overwrite the settings just restored by that path.
                         if (useLegacyEditors && device is { Kind: "Keyboard", Leds.Count: 4 } && _hw.IsRgbAvailable) continue;
                         if (useLegacyEditors && IsLogoLightingKind(device) && _hw.IsCoverLightingAvailable) continue;
-                        var settings = profiles.TryGetValue(device.Id, out var saved) ? saved : new DeviceLightingConfig();
+                        var settings = profiles.TryGetValue(device.Id, out var saved)
+                            ? saved
+                            : new DeviceLightingConfig
+                            {
+                                Brightness = device.Kind == "Keyboard" ? lighting.Keyboard.Brightness : 100
+                            };
                         try
                         {
                             hardware.ApplyLightingDevice(device.Id, ModeKeyLighting.ResolveForApply(settings, ActivePowerMode, lighting.PowerModeColors, lighting.ModeBrightness));
