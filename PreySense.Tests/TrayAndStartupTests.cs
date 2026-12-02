@@ -151,7 +151,7 @@ namespace PreySense.Tests
         }
 
         [TestMethod]
-        public void MainWindow_EcoModeTile_UsesModeEcoBrushOutline()
+        public void MainWindow_EcoModeTile_UsesModeEcoBrushUnderline()
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
             string xaml = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "PreySense.Frontend", "MainWindow.xaml"));
@@ -159,8 +159,8 @@ namespace PreySense.Tests
             Assert.IsGreaterThanOrEqualTo(0, ecoIndex, "BtnModeEco must exist");
             int quietIndex = xaml.IndexOf("AutomationProperties.AutomationId=\"BtnModeQuiet\"", StringComparison.Ordinal);
             string ecoBlock = xaml.Substring(ecoIndex, quietIndex - ecoIndex);
-            Assert.Contains("Property=\"BorderBrush\"", ecoBlock);
-            Assert.Contains("Value=\"{DynamicResource ModeEcoBrush}\"", ecoBlock);
+            Assert.Contains("Property=\"services:SelectionAccent.Brush\" Value=\"{DynamicResource ModeEcoBrush}\"", ecoBlock);
+            Assert.Contains("Property=\"services:Motion.SelectionVisible\" Value=\"True\"", ecoBlock);
         }
 
         [TestMethod]

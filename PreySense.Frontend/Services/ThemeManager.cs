@@ -242,6 +242,10 @@ public static class ThemeManager
             SetBrush("SurfaceOverlayLightBrush", isLight ? Parse("#14000000") : Parse("#14FFFFFF"));
             // Softer accent for hover/focus borders on inputs.
             SetBrush("AccentMutedBrush", Color.FromArgb(0x8C, Accent.R, Accent.G, Accent.B));
+            // Selected tiles and options: a step lighter than the raised button (darker on Light), above hover.
+            SetBrush("SelectedFillBrush", glass ? Parse("#30FFFFFF") : isLight
+                ? MixColor(Palette["ButtonMainColor"].Light, Palette["TextPrimaryColor"].Light, 0.08)
+                : MixColor(DarkColor("ButtonMainColor"), DarkColor("TextPrimaryColor"), 0.12));
             Application.Current.Resources["WindowShellBorderThickness"] = new Thickness(0);
             Application.Current.Resources["SelectedControlBorderThickness"] = new Thickness(2);
             SetBrush("InputBgBrush", isLight ? Palette["ButtonMainColor"].Light : DarkColor("ButtonMainColor"));
@@ -312,5 +316,11 @@ public static class ThemeManager
         var brush = new SolidColorBrush(color);
         brush.Freeze();
         resources[key] = brush;
+    }
+
+    private static Color MixColor(Color from, Color to, double amount)
+    {
+        byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * amount);
+        return Color.FromRgb(Mix(from.R, to.R), Mix(from.G, to.G), Mix(from.B, to.B));
     }
 }

@@ -15,47 +15,12 @@
         ResizeMode="NoResize">
 
     <Window.Resources>
-        <Style x:Key="LightingDeviceTabStyle" TargetType="{x:Type RadioButton}">
-          <Setter Property="Background" Value="{DynamicResource ButtonRaisedBgBrush}" />
+        <!-- Device tabs share the segmented look: lighter fill and accent underline on the selected device. -->
+        <Style x:Key="LightingDeviceTabStyle" TargetType="{x:Type RadioButton}" BasedOn="{StaticResource SegmentedTabRadioStyle}">
           <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-          <Setter Property="BorderBrush" Value="{DynamicResource ButtonRaisedBorderBrush}" />
-          <Setter Property="BorderThickness" Value="1" />
-          <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
-          <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
-          <Setter Property="FrameworkElement.Cursor" Value="Hand" />
-          <Setter Property="HorizontalContentAlignment" Value="Center" />
-          <Setter Property="VerticalContentAlignment" Value="Center" />
+          <Setter Property="FontWeight" Value="Normal" />
           <Setter Property="Height" Value="36" />
           <Setter Property="Padding" Value="4,0" />
-          <Setter Property="Template">
-            <Setter.Value>
-              <ControlTemplate TargetType="{x:Type RadioButton}">
-                <Border Name="border" Background="{TemplateBinding Control.Background}" BorderBrush="{TemplateBinding Control.BorderBrush}" BorderThickness="{TemplateBinding Control.BorderThickness}" CornerRadius="5">
-                  <ContentPresenter HorizontalAlignment="{TemplateBinding Control.HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}" Margin="{TemplateBinding Control.Padding}" RecognizesAccessKey="True" />
-                </Border>
-                <ControlTemplate.Triggers>
-                  <Trigger Property="UIElement.IsMouseOver" Value="True">
-                    <Setter TargetName="border" Property="Border.Background" Value="{DynamicResource ButtonHoverBrush}" />
-                  </Trigger>
-                  <Trigger Property="IsPressed" Value="True">
-                    <Setter TargetName="border" Property="Border.Background" Value="{DynamicResource ButtonSecondBrush}" />
-                  </Trigger>
-                  <Trigger Property="IsEnabled" Value="False">
-                    <Setter TargetName="border" Property="Background" Value="{DynamicResource DisabledControlBrush}" />
-                    <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource BorderSecondBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-                    <Setter Property="Cursor" Value="Arrow" />
-                  </Trigger>
-                </ControlTemplate.Triggers>
-              </ControlTemplate>
-            </Setter.Value>
-          </Setter>
-          <Style.Triggers>
-            <Trigger Property="IsChecked" Value="True">
-              <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-              <Setter Property="BorderThickness" Value="{DynamicResource SelectedControlBorderThickness}"/>
-            </Trigger>
-          </Style.Triggers>
         </Style>
     </Window.Resources>
 

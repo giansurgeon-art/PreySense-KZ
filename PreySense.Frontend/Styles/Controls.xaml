@@ -235,13 +235,14 @@
     <Setter Property="Height" Value="{StaticResource CompactSelectionHeight}" />
     <Setter Property="Margin" Value="3,0" />
     <Setter Property="Padding" Value="12,4" />
+    <Setter Property="services:SelectionAccent.Brush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="{x:Type RadioButton}">
           <Border Name="border" services:Motion.Background="{TemplateBinding Control.Background}" BorderBrush="{TemplateBinding Control.BorderBrush}" BorderThickness="{TemplateBinding Control.BorderThickness}" CornerRadius="6">
             <Grid>
               <ContentPresenter HorizontalAlignment="{TemplateBinding Control.HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}" Margin="{TemplateBinding Control.Padding}" RecognizesAccessKey="True" />
-              <Border Style="{StaticResource SelectionUnderlineStyle}" Margin="0,0,0,3"
+              <Border Style="{StaticResource SelectionUnderlineStyle}" Margin="0,0,0,3" Background="{Binding Path=(services:SelectionAccent.Brush), RelativeSource={RelativeSource TemplatedParent}}"
                       services:Motion.SelectionVisible="{Binding Path=IsChecked, RelativeSource={RelativeSource TemplatedParent}}"/>
             </Grid>
           </Border>
@@ -261,6 +262,9 @@
               </MultiTrigger.Conditions>
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource ButtonSecondBrush}" />
             </MultiTrigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource SelectedFillBrush}" />
+            </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource DisabledControlBrush}" />
               <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
@@ -290,6 +294,7 @@
     <Setter Property="Padding" Value="6,0" />
     <Setter Property="Height" Value="66" />
     <Setter Property="Margin" Value="3" />
+    <Setter Property="services:SelectionAccent.Brush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="{x:Type Button}">
@@ -300,13 +305,16 @@
                 <RowDefinition Height="8"/>
               </Grid.RowDefinitions>
               <ContentPresenter HorizontalAlignment="{TemplateBinding Control.HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}" Margin="{TemplateBinding Control.Padding}" RecognizesAccessKey="True" />
-              <Border Grid.Row="1" Style="{StaticResource SelectionUnderlineStyle}"
+              <Border Grid.Row="1" Style="{StaticResource SelectionUnderlineStyle}" Background="{Binding Path=(services:SelectionAccent.Brush), RelativeSource={RelativeSource TemplatedParent}}"
                       services:Motion.SelectionVisible="{Binding Path=(services:Motion.SelectionVisible), RelativeSource={RelativeSource TemplatedParent}}"/>
             </Grid>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="UIElement.IsMouseOver" Value="True">
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource ButtonHoverBrush}" />
+            </Trigger>
+            <Trigger Property="services:Motion.SelectionVisible" Value="True">
+              <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource SelectedFillBrush}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource ButtonSecondBrush}" />
@@ -333,6 +341,7 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Height" Value="{StaticResource StandardActionHeight}" />
     <Setter Property="Padding" Value="12,4" />
+    <Setter Property="services:SelectionAccent.Brush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="{x:Type Button}">
@@ -340,11 +349,18 @@
             <Border.RenderTransform>
               <ScaleTransform x:Name="PressScale" ScaleX="1" ScaleY="1" />
             </Border.RenderTransform>
-            <ContentPresenter HorizontalAlignment="{TemplateBinding Control.HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}" Margin="{TemplateBinding Control.Padding}" RecognizesAccessKey="True" />
+            <Grid>
+              <ContentPresenter HorizontalAlignment="{TemplateBinding Control.HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}" Margin="{TemplateBinding Control.Padding}" RecognizesAccessKey="True" />
+              <Border Style="{StaticResource SelectionUnderlineStyle}" Margin="0,0,0,4" Background="{Binding Path=(services:SelectionAccent.Brush), RelativeSource={RelativeSource TemplatedParent}}"
+                      services:Motion.SelectionVisible="{Binding Path=(services:Motion.SelectionVisible), RelativeSource={RelativeSource TemplatedParent}}"/>
+            </Grid>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="UIElement.IsMouseOver" Value="True">
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource ButtonHoverBrush}" />
+            </Trigger>
+            <Trigger Property="services:Motion.SelectionVisible" Value="True">
+              <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource SelectedFillBrush}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource ButtonSecondBrush}" />
@@ -485,13 +501,16 @@
           <Border Name="border" services:Motion.Background="{TemplateBinding Control.Background}" BorderBrush="{TemplateBinding Control.BorderBrush}" BorderThickness="{TemplateBinding Control.BorderThickness}" CornerRadius="6">
             <Grid>
               <ContentPresenter HorizontalAlignment="{TemplateBinding Control.HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding Control.VerticalContentAlignment}" Margin="{TemplateBinding Control.Padding}" RecognizesAccessKey="True" />
-              <Border x:Name="SelectionUnderline" Style="{StaticResource SelectionUnderlineStyle}" Margin="0,0,0,3" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" IsHitTestVisible="False"
+              <Border x:Name="SelectionUnderline" Style="{StaticResource SelectionUnderlineStyle}" Margin="0,0,0,3" Background="{Binding Path=(services:SelectionAccent.Brush), RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" IsHitTestVisible="False"
                       services:Motion.SelectionVisible="{Binding Path=(services:Motion.SelectionVisible), RelativeSource={RelativeSource TemplatedParent}}"/>
             </Grid>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="UIElement.IsMouseOver" Value="True">
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource ButtonHoverBrush}" />
+            </Trigger>
+            <Trigger Property="services:Motion.SelectionVisible" Value="True">
+              <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource SelectedFillBrush}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="border" Property="services:Motion.Background" Value="{DynamicResource ButtonSecondBrush}" />
