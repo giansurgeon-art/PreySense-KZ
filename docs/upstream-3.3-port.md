@@ -112,7 +112,7 @@ rendered because its constructor creates the tray icon.
 
 Remaining optional work, in the planned order:
 
-1. [ ] **Theme swatches** — the theme dropdown shows each theme's colors (`ThemeChoiceTemplate` exists; wire it to
+1. [x] **Theme swatches** — the theme dropdown shows each theme's colors (`ThemeChoiceTemplate` exists; wire it to
    the fork's theme palettes).
 2. [ ] **Modern UI font** — pick (Google Sans or similar), embed and apply through the existing type scale tokens.
 3. [ ] **Dashboard redesign** (ex phase 5) — navigation buttons and telemetry pills like upstream, rebuilt by hand

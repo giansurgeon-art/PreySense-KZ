@@ -129,6 +129,41 @@ public static class ThemeManager
         return Palette[key].Dark;
     }
 
+    /// <summary>
+    /// A theme's own colours for previews (the theme dropdown's swatches), without applying it: window
+    /// background, raised surface, primary text and accent. Glass previews its dark tint over a frosted gradient.
+    /// </summary>
+    internal static (Brush Background, Brush Surface, Brush Text, Brush Accent) Preview(ApplicationTheme theme)
+    {
+        theme = Normalize(theme);
+        Color background, surface, text, accent = Palette["AccentColor"].Dark;
+        if (theme == ApplicationTheme.Light)
+        {
+            background = Palette["WindowBgColor"].Light;
+            surface = Palette["ButtonMainColor"].Light;
+            text = Palette["TextPrimaryColor"].Light;
+        }
+        else
+        {
+            background = DarkColor(theme, "WindowBgColor");
+            surface = DarkColor(theme, "ButtonMainColor");
+            text = DarkColor(theme, "TextPrimaryColor");
+            if (theme != ApplicationTheme.Glass) accent = DarkColor(theme, "AccentColor");
+        }
+        Brush backgroundBrush = theme == ApplicationTheme.Glass
+            ? new LinearGradientBrush(Parse("#5A6478"), Parse("#1C2027"), 45)
+            : new SolidColorBrush(background);
+        backgroundBrush.Freeze();
+        return (backgroundBrush, Frozen(surface), Frozen(text), Frozen(accent));
+
+        static SolidColorBrush Frozen(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+    }
+
     /// <summary>Accent of the current theme (Glass and Light use the Predator cyan).</summary>
     public static Color Accent => IsLightTheme || IsGlassTheme ? Palette["AccentColor"].Dark : DarkColor("AccentColor");
 

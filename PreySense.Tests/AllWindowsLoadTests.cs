@@ -45,7 +45,8 @@ public class AllWindowsLoadTests
         bitmap.Render(visual);
         var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
         encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
-        using var file = File.Create(Path.Combine(dir, window.GetType().Name + ".png"));
+        string fileName = window.GetType() == typeof(Window) ? window.Title : window.GetType().Name;
+        using var file = File.Create(Path.Combine(dir, fileName + ".png"));
         encoder.Save(file);
     }
 
@@ -112,6 +113,28 @@ public class AllWindowsLoadTests
                     () => new GamesWindow(), () => new TuningSettingsWindow(), () => new LightingSettingsWindow(),
                     () => new FanSettingsWindow(), () => new CustomModalDialog()
                 ];
+                if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
+                {
+                    // The theme dropdown's list lives in a popup; render its entries on their own for review.
+                    var list = new System.Windows.Controls.StackPanel { Margin = new Thickness(12) };
+                    foreach (var (theme, name) in PreySense.Frontend.Services.ThemeManager.Choices)
+                    {
+                        var p = PreySense.Frontend.Services.ThemeManager.Preview(theme);
+                        list.Children.Add(new System.Windows.Controls.ContentPresenter
+                        {
+                            Content = new PreySense.Frontend.Controls.ThemeChoice(name, p.Background, p.Surface, p.Text, p.Accent),
+                            ContentTemplate = (DataTemplate)app.FindResource("ThemeChoiceTemplate"),
+                            Margin = new Thickness(0, 4, 0, 4)
+                        });
+                    }
+                    var swatches = new Window { Content = new System.Windows.Controls.Border { Child = list }, Width = 220,
+                        SizeToContent = SizeToContent.Height, Style = (Style)app.FindResource("AppWindowRenderingStyle"),
+                        Title = "ThemeSwatches" };
+                    swatches.ShowActivated = false; swatches.ShowInTaskbar = false; swatches.Left = -20000;
+                    swatches.Show(); swatches.UpdateLayout();
+                    SaveSnapshot(swatches);
+                    swatches.Close();
+                }
                 foreach (var create in factories)
                 {
                     Window? window = null;

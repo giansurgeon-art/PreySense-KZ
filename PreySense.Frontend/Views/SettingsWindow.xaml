@@ -49,18 +49,9 @@
                                 <ComboBoxItem Content="Turkish" Tag="tr-TR"/>
                             </controls:SettingDropdownRow>
 
+                            <!-- Items (each theme with a colour swatch) come from ThemeManager.Choices in code-behind. -->
                             <controls:SettingDropdownRow x:Name="ThemeSelector" Title="Theme" DropdownWidth="160"
-                                                         SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}">
-                                <ComboBoxItem Content="Dark"/>
-                                <ComboBoxItem Content="AMOLED"/>
-                                <ComboBoxItem Content="Light"/>
-                                <ComboBoxItem Content="Glass"/>
-                                <ComboBoxItem Content="Nord"/>
-                                <ComboBoxItem Content="Tokyo Night"/>
-                                <ComboBoxItem Content="Dracula"/>
-                                <ComboBoxItem Content="Catppuccin"/>
-                                <ComboBoxItem Content="Cyberpunk"/>
-                            </controls:SettingDropdownRow>
+                                                         SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}"/>
 
                             <Separator/>
 

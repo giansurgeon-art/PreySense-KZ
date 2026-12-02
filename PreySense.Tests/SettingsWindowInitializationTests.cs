@@ -63,7 +63,9 @@ public class SettingsWindowInitializationTests
                     var themes = (SettingDropdownRow)window.FindName("ThemeSelector");
                     Assert.AreEqual(160d, themes.DropdownWidth); // All Settings dropdowns share one width.
                     CollectionAssert.AreEqual(new[] { "Dark", "AMOLED", "Light", "Glass", "Nord", "Tokyo Night", "Dracula", "Catppuccin", "Cyberpunk" }, themes.Items
-                        .Cast<System.Windows.Controls.ComboBoxItem>().Select(item => (string)item.Content).ToArray());
+                        .Cast<ThemeChoice>().Select(item => item.Name).ToArray());
+                    Assert.IsTrue(themes.Items.Cast<ThemeChoice>().All(item => item.Accent is System.Windows.Media.SolidColorBrush),
+                        "Every theme entry carries its swatch colours.");
                     var metrics = new MetricsWindow();
                     try
                     {

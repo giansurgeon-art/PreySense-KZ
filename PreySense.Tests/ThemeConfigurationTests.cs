@@ -67,14 +67,18 @@ public class ThemeConfigurationTests
     }
 
     [TestMethod]
-    public void SettingsDropdownMatchesThemeChoicesInOrder()
+    public void ThemePreviewsUseEachThemesOwnColours()
     {
-        string root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "PreySense.slnx"))) root = Path.GetDirectoryName(root)!;
-        var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(root, "PreySense.Frontend", "Views", "SettingsWindow.xaml"));
-        var selector = xaml.Descendants().Single(e => (string?)e.Attribute(System.Xml.Linq.XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == "ThemeSelector");
-        var items = selector.Elements().Where(e => e.Name.LocalName == "ComboBoxItem").Select(e => (string?)e.Attribute("Content")).ToArray();
-        CollectionAssert.AreEqual(ThemeManager.Choices.Select(c => c.Name).ToArray(), items);
+        // The dropdown is built from ThemeManager.Choices; each swatch shows that theme's palette.
+        foreach (var (theme, _) in ThemeManager.Choices)
+        {
+            var preview = ThemeManager.Preview(theme);
+            Assert.IsTrue(preview.Background.IsFrozen && preview.Accent.IsFrozen, theme.ToString());
+        }
+        Assert.AreEqual(ThemeManager.DarkColor(ApplicationTheme.Dracula, "AccentColor"),
+            ((SolidColorBrush)ThemeManager.Preview(ApplicationTheme.Dracula).Accent).Color);
+        Assert.AreNotEqual(((SolidColorBrush)ThemeManager.Preview(ApplicationTheme.Light).Surface).Color,
+            ((SolidColorBrush)ThemeManager.Preview(ApplicationTheme.Dark).Surface).Color);
     }
 
     private static double Luminance(Color c)

@@ -11,6 +11,7 @@ namespace PreySense.Frontend.Views
         public SettingsWindow()
         {
             InitializeComponent();
+            Controls.ThemeChoices.Configure(ThemeSelector);
             Loaded += async (_, _) =>
             {
                 if (DataContext is ViewModels.MainViewModel vm)

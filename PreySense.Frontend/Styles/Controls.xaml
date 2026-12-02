@@ -1672,12 +1672,13 @@
 
     <DataTemplate x:Key="ThemeChoiceTemplate">
         <StackPanel Orientation="Horizontal">
+            <!-- Swatch: the theme's window background with its surface, text and accent colours. -->
             <Border Background="{Binding Background}" BorderBrush="{DynamicResource BorderMainBrush}"
-                    BorderThickness="1" CornerRadius="3" Width="32" Height="16" Margin="0,0,10,0">
+                    BorderThickness="1" CornerRadius="4" Width="34" Height="18" Margin="0,0,10,0">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Border Width="5" Height="7" Background="{Binding Surface}" CornerRadius="1"/>
-                    <Border Width="5" Height="7" Background="{Binding Text}" CornerRadius="1" Margin="2,0"/>
-                    <Border Width="5" Height="7" Background="{Binding Accent}" CornerRadius="1"/>
+                    <Border Width="6" Height="8" Background="{Binding Surface}" CornerRadius="1.5"/>
+                    <Border Width="6" Height="8" Background="{Binding Text}" CornerRadius="1.5" Margin="2,0"/>
+                    <Border Width="6" Height="8" Background="{Binding Accent}" CornerRadius="1.5"/>
                 </StackPanel>
             </Border>
             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
