@@ -46,23 +46,13 @@ public class TelemetryAndBoostRegressionTests
     {
         var hardware = new RecordingHardware();
         var vm = Create(hardware);
-        var stages = new FanStage[FanCurveProfile.StageCount];
-        for (int i = 0; i < stages.Length; i++)
-        {
-            stages[i] = new FanStage
-            {
-                CpuRiseC = FanStage.DisabledTripCelsius,
-                CpuFallC = FanStage.DisabledTripCelsius,
-                GpuRiseC = FanStage.DisabledTripCelsius,
-                GpuFallC = FanStage.DisabledTripCelsius,
-                CpuTargetRpm = 40 * FanStage.CpuMaxRpm / 100,
-                GpuTargetRpm = 50 * FanStage.GpuMaxRpm / 100
-            };
-        }
         Set(vm, "_runningFanProfile", new FanCurveProfile
         {
             ControlMode = FanControlMode.Custom,
-            Stages = stages
+            CpuLeadInPercent = 40,
+            CpuPoints = [new FanCurvePoint(FanCurveMath.MaxCelsius, 40)],
+            GpuLeadInPercent = 50,
+            GpuPoints = [new FanCurvePoint(FanCurveMath.MaxCelsius, 50)]
         });
         Set(vm, "_fanFollower", new FanCurveFollower());
         Set(vm, "_fanOverrideActive", true);

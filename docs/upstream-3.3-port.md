@@ -88,13 +88,20 @@ rendered because its constructor creates the tray icon.
 
 ## Phase 4 — Fan curves
 
-- [ ] Model: independent CPU/GPU point lists (1–12 points, °C → %), editable lead-in; migrate old stages on load
-- [ ] Shared static evaluator used by both the runtime and the graph (parity test)
-- [ ] Editor: double-click adds a point, Del / button removes it, drag + numeric editing kept
-- [ ] Polish: live temperature marker, °C/% tooltip while dragging, non-overlapping axis labels,
-      copy CPU curve to GPU, sensible Reset preset instead of all 0 %
-- [ ] Rewrite tests that depend on `FanStage[]`
-- [ ] Check WMI % behavior on the PHN16-73 (what 0 % and low values really do) before choosing defaults
+- [x] Model: independent CPU/GPU point lists (1–12 points, 40–100 °C → %), editable lead-in, non-decreasing
+      requests; legacy stages migrate on load (same steady requests), saves write points and drop `Stages`
+- [x] `FanCurveMath`: one evaluator for the runtime follower and the graph outline (parity test on every °C)
+- [x] Follower rewritten on points: Stepped with hysteresis, Linear with the effective-temperature latch,
+      decrease delay; diagnostics stage = point index
+- [x] Editor: drag points (bounded by neighbours, no more pushing them), lead-in handle, double-click adds,
+      Delete / Remove Point removes, arrows/Shift+arrows nudge, numeric rows edit the selected point
+- [x] Polish: live temperature marker with the request it gives, °C/% bubble on hover/drag, fixed 10 °C axis,
+      area under the curve, Copy to GPU/CPU Fan
+- [x] Reset preset: kept at the factory ladder with 0 % (safe until the PHN16-73 WMI % behaviour is measured)
+- [x] Tests rewritten for points (follower, editor bounds/add, storage round-trip, migration, defaults)
+- [x] `docs/fan_control.md` and `preysense.schema.json` updated
+- [ ] Checked on the laptop by the user (editing, saving, migration of the current curves)
+- [ ] Check WMI % behavior on the PHN16-73 (what 0 % and low values really do) before choosing other defaults
 
 ## Phase 5 — Dashboard redesign (optional)
 

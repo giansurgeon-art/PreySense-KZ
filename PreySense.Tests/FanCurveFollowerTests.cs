@@ -5,173 +5,170 @@ namespace PreySense.Tests;
 [TestClass]
 public class FanCurveFollowerTests
 {
+    private static List<FanCurvePoint> P(params (int C, int D)[] points) =>
+        points.Select(point => new FanCurvePoint(point.C, point.D)).ToList();
+
+    // CPU: 10 % below 50 °C, then (50, 20) (60, 60) (70, 100). GPU: 30 % below 90 °C, then (90, 100).
+    private static FanCurveProfile Profile(FanCurveInterpolation interpolation = FanCurveInterpolation.Stepped,
+        int hysteresis = 3, int delay = 0) => new()
+    {
+        Interpolation = interpolation,
+        HysteresisCelsius = hysteresis,
+        DecreaseDelaySeconds = delay,
+        CpuPoints = P((50, 20), (60, 60), (70, 100)),
+        CpuLeadInPercent = 10,
+        GpuPoints = P((90, 100)),
+        GpuLeadInPercent = 30
+    };
+
     [TestMethod]
-    public void ProgressReportsImmediateIndependentStagesAndNoPendingState()
+    public void EachFanFollowsItsOwnCurveAndTemperature()
     {
         var follower = new FanCurveFollower();
-        var stages = FanCurveProfile.DefaultStages(1);
-        follower.Evaluate(65, 40, stages, 2, 1000);
-        Assert.AreEqual(2, follower.CpuStage);
-        Assert.IsNull(follower.CpuPendingStage);
-        Assert.AreEqual(0, follower.GpuStage);
-        Assert.IsNull(follower.GpuPendingStage);
-        follower.Evaluate(65, 40, stages, 2, 3000);
-        Assert.AreEqual(2, follower.CpuStage);
-        Assert.IsNull(follower.CpuPendingStage);
+        var profile = Profile(hysteresis: 0);
+        Assert.AreEqual((100, 30, 3), follower.EvaluateProfile(75, 45, profile, 1));
+        Assert.AreEqual(3, follower.CpuStage);
+        Assert.AreEqual(0, follower.GpuStage, "A cool GPU stays on its lead-in.");
         follower.Reset();
+        Assert.AreEqual((10, 100, 1), follower.EvaluateProfile(45, 95, profile, 1));
+        Assert.IsNull(follower.CpuPendingStage);
+    }
+
+    [TestMethod]
+    public void MissingGpuTemperatureFallsBackToCpu()
+    {
+        var follower = new FanCurveFollower();
+        var profile = Profile(hysteresis: 0);
+        Assert.AreEqual(100, follower.EvaluateProfile(95, 0, profile, 1).GpuPercent);
+    }
+
+    [TestMethod]
+    public void LeadInHoldsUntilTheFirstPoint()
+    {
+        var follower = new FanCurveFollower();
+        var profile = Profile();
+        Assert.AreEqual(10, follower.EvaluateProfile(49, 40, profile, 1).CpuPercent);
         Assert.AreEqual(0, follower.CpuStage);
-        Assert.IsNull(follower.CpuPendingStage);
+        Assert.AreEqual(20, follower.EvaluateProfile(50, 40, profile, 2).CpuPercent);
+        Assert.AreEqual(1, follower.CpuStage);
     }
-    private static FanStage[] Balanced() => FanCurveProfile.DefaultStages(1);
 
     [TestMethod]
-    public void UnsynchronizedFansUseTheirOwnTemperatureRegardlessOfLegacyDelay()
+    public void SteppedRisesAtOnceAndFallsOnlyAfterTheHysteresis()
     {
-        var stages = new[]
+        var follower = new FanCurveFollower();
+        var profile = Profile(hysteresis: 3);
+        Assert.AreEqual(60, follower.EvaluateProfile(65, 40, profile, 1).CpuPercent);
+        Assert.AreEqual(60, follower.EvaluateProfile(58, 40, profile, 2).CpuPercent, "58 °C is within 3 °C of the 60 °C point.");
+        Assert.AreEqual(20, follower.EvaluateProfile(57, 40, profile, 3).CpuPercent);
+        Assert.AreEqual(20, follower.EvaluateProfile(48, 40, profile, 4).CpuPercent);
+        Assert.AreEqual(10, follower.EvaluateProfile(47, 40, profile, 5).CpuPercent, "47 °C is 3 °C below the 50 °C point.");
+    }
+
+    [TestMethod]
+    public void SteppedCurveWithoutHysteresisDropsBelowThePointOnly()
+    {
+        var follower = new FanCurveFollower();
+        var profile = Profile(hysteresis: 0);
+        Assert.AreEqual(20, follower.EvaluateProfile(50, 50, profile, 1).CpuPercent);
+        Assert.AreEqual(20, follower.EvaluateProfile(50, 50, profile, 2).CpuPercent);
+        Assert.AreEqual(10, follower.EvaluateProfile(49, 49, profile, 3).CpuPercent);
+    }
+
+    [TestMethod]
+    public void LinearCurveRampsBetweenPointsAndHoldsOutsideThem()
+    {
+        var points = Profile().CpuPoints;
+        Assert.AreEqual(10, FanCurveMath.RequestAt(points, 10, FanCurveInterpolation.Linear, 45));
+        Assert.AreEqual(20, FanCurveMath.RequestAt(points, 10, FanCurveInterpolation.Linear, 50));
+        Assert.AreEqual(40, FanCurveMath.RequestAt(points, 10, FanCurveInterpolation.Linear, 55));
+        Assert.AreEqual(80, FanCurveMath.RequestAt(points, 10, FanCurveInterpolation.Linear, 65));
+        Assert.AreEqual(100, FanCurveMath.RequestAt(points, 10, FanCurveInterpolation.Linear, 70));
+        Assert.AreEqual(100, FanCurveMath.RequestAt(points, 10, FanCurveInterpolation.Linear, 90));
+    }
+
+    [TestMethod]
+    public void LinearCurveWaitsForTheHysteresisBeforeSlowingDown()
+    {
+        var follower = new FanCurveFollower();
+        var profile = Profile(FanCurveInterpolation.Linear, hysteresis: 3);
+        profile.GpuPoints = profile.CpuPoints.ConvertAll(point => point.Copy());
+        profile.GpuLeadInPercent = 10;
+        Assert.AreEqual(80, follower.EvaluateProfile(65, 65, profile, 1).CpuPercent);
+        Assert.AreEqual(80, follower.EvaluateProfile(63, 63, profile, 2).CpuPercent);
+        Assert.AreEqual(68, follower.EvaluateProfile(63, 62, profile, 3).GpuPercent);
+        Assert.AreEqual(88, follower.EvaluateProfile(67, 67, profile, 4).CpuPercent);
+    }
+
+    [TestMethod]
+    public void DecreaseDelayHoldsTheHigherRequestUntilItExpires()
+    {
+        var follower = new FanCurveFollower();
+        var profile = Profile(hysteresis: 0, delay: 5);
+        Assert.AreEqual(100, follower.EvaluateProfile(75, 75, profile, 1_000).CpuPercent);
+        Assert.AreEqual(100, follower.EvaluateProfile(55, 55, profile, 2_000).CpuPercent);
+        Assert.AreEqual(100, follower.EvaluateProfile(55, 55, profile, 6_999).CpuPercent);
+        Assert.AreEqual(20, follower.EvaluateProfile(55, 55, profile, 7_000).CpuPercent);
+        Assert.AreEqual(100, follower.EvaluateProfile(75, 75, profile, 7_500).CpuPercent);
+    }
+
+    [TestMethod]
+    public void RuntimeMatchesTheGraphAtSteadyTemperatures()
+    {
+        // Parity: with no hysteresis history, the follower requests exactly what the editor draws.
+        foreach (var interpolation in new[] { FanCurveInterpolation.Stepped, FanCurveInterpolation.Linear })
         {
-            new FanStage { CpuRiseC = 75, GpuRiseC = 90, CpuTargetRpm = 1920, GpuTargetRpm = 1920 },
-            new FanStage { CpuRiseC = 127, GpuRiseC = 127, CpuTargetRpm = 6400, GpuTargetRpm = 6400 }
-        };
-        var follower = new FanCurveFollower();
-        Assert.AreEqual((100, 30, 1), follower.Evaluate(90, 45, stages, 0, 0));
-        Assert.AreEqual((30, 100, 1), follower.Evaluate(45, 95, stages, 0, 1));
-        follower.Reset();
-        Assert.AreEqual((100, 30, 1), follower.Evaluate(90, 45, stages, 2, 0));
-        Assert.AreEqual((100, 100, 1), follower.Evaluate(90, 95, stages, 2, 1000));
-        Assert.AreEqual((100, 100, 1), follower.Evaluate(90, 95, stages, 2, 2000));
-        Assert.AreEqual((100, 100, 1), follower.Evaluate(90, 95, stages, 2, 3000));
+            var profile = Profile(interpolation, hysteresis: 0);
+            var outline = FanCurveMath.Outline(profile.CpuPoints, profile.CpuLeadInPercent, interpolation);
+            for (int celsius = FanCurveMath.MinCelsius; celsius <= FanCurveMath.MaxCelsius; celsius++)
+            {
+                var follower = new FanCurveFollower();
+                int runtime = follower.EvaluateProfile(celsius, celsius, profile, 1).CpuPercent;
+                Assert.AreEqual(profile.RequestAt(gpu: false, celsius), runtime, $"{interpolation} at {celsius} °C");
+                Assert.AreEqual(runtime, OutlineAt(outline, celsius), 0.5, $"graph {interpolation} at {celsius} °C");
+            }
+        }
     }
 
-    [TestMethod]
-    public void InitialHotSampleIsImmediateDespiteLegacyDelay()
+    // Value of the drawn outline at a temperature: after any jump at that exact temperature.
+    private static double OutlineAt(IReadOnlyList<(double Celsius, double Duty)> outline, double celsius)
     {
-        var follower = new FanCurveFollower();
-        var stages = Balanced();
-        Assert.AreEqual(1, follower.Evaluate(56, 40, stages, 2, 0).Stage);
-        Assert.AreEqual(1, follower.Evaluate(56, 40, stages, 2, 1999).Stage);
-        Assert.AreEqual(1, follower.Evaluate(56, 40, stages, 2, 2000).Stage);
+        for (int i = outline.Count - 1; i >= 0; i--)
+        {
+            if (outline[i].Celsius > celsius) continue;
+            if (outline[i].Celsius == celsius || i == outline.Count - 1) return outline[i].Duty;
+            var (c0, d0) = outline[i];
+            var (c1, d1) = outline[i + 1];
+            return c1 == c0 ? d1 : d0 + (d1 - d0) * (celsius - c0) / (c1 - c0);
+        }
+        return outline[0].Duty;
     }
 
     [TestMethod]
-    public void StageZeroStaysStoppedUntilRiseTrip()
-    {
-        var follower = new FanCurveFollower();
-        var stages = Balanced();
-        var (cpu, gpu, stage) = follower.Evaluate(40, 40, stages, 0, 0);
-        Assert.AreEqual(0, stage);
-        Assert.AreEqual(0, cpu);
-        Assert.AreEqual(0, gpu);
-        (cpu, gpu, stage) = follower.Evaluate(56, 40, stages, 0, 1000);
-        Assert.AreEqual(1, stage);
-        Assert.AreEqual(FanStage.RpmToDuty(1800, FanStage.CpuMaxRpm), cpu);
-        Assert.AreEqual(0, gpu);
-    }
-
-    [TestMethod]
-    public void IndependentFansEvaluateTheirOwnDuties()
-    {
-        var follower = new FanCurveFollower();
-        var stages = Balanced();
-        int cpuDuty = FanStage.RpmToDuty(1800, FanStage.CpuMaxRpm);
-        int gpuDuty = FanStage.RpmToDuty(1850, FanStage.GpuMaxRpm);
-        Assert.AreNotEqual(cpuDuty, gpuDuty);
-
-        var (indCpu, indGpu, _) = follower.Evaluate(56, 40, stages, 0, 2000);
-        Assert.AreEqual(cpuDuty, indCpu);
-        Assert.AreEqual(stages[0].GpuDutyPercent, indGpu, "A cool GPU must stay on its own stage.");
-    }
-
-    [TestMethod]
-    public void GpuRiseAloneAdvancesStage()
-    {
-        var follower = new FanCurveFollower();
-        var stages = Balanced();
-        var (_, _, stage) = follower.Evaluate(40, 50, stages, 0, 0);
-        Assert.AreEqual(1, stage);
-    }
-
-    [TestMethod]
-    public void RetreatUsesPreviousRisePerSensor()
-    {
-        var follower = new FanCurveFollower();
-        var stages = Balanced();
-        follower.Evaluate(65, 56, stages, 0, 0);
-        var (_, _, stage) = follower.Evaluate(65, 56, stages, 0, 1000);
-        Assert.AreEqual(2, stage);
-        // GPU still at 56 keeps GPU at stage 2 (so Math.Max(_cpuStage, _gpuStage) remains 2).
-        (_, _, stage) = follower.Evaluate(50, 56, stages, 0, 2000);
-        Assert.AreEqual(2, stage);
-        // Both below stage-1 rises → stage 1; still above stage-0 rises (56/50) → stay at 1.
-        (_, _, stage) = follower.Evaluate(60, 52, stages, 0, 3000);
-        Assert.AreEqual(1, stage);
-        // Both below stage-0 rises → cold floor.
-        (_, _, stage) = follower.Evaluate(40, 40, stages, 0, 4000);
-        Assert.AreEqual(0, stage);
-    }
-
-    [TestMethod]
-    public void StageChangesImmediatelyWithoutDelay()
-    {
-        var follower = new FanCurveFollower();
-        var stages = Balanced();
-        var (_, _, stage) = follower.Evaluate(40, 40, stages);
-        Assert.AreEqual(0, stage);
-        (_, _, stage) = follower.Evaluate(56, 40, stages);
-        Assert.AreEqual(1, stage);
-    }
-
-    [TestMethod]
-    public void LegacyDelayAndTimestampDoNotHoldStageChanges()
-    {
-        var follower = new FanCurveFollower();
-        var stages = Balanced();
-        follower.Evaluate(40, 40, stages, delaySeconds: 2, nowMs: 0);
-        var (_, _, stage) = follower.Evaluate(56, 40, stages, delaySeconds: 2, nowMs: 500);
-        Assert.AreEqual(1, stage);
-        (_, _, stage) = follower.Evaluate(56, 40, stages, delaySeconds: 2, nowMs: 2499);
-        Assert.AreEqual(1, stage);
-        (_, _, stage) = follower.Evaluate(56, 40, stages, delaySeconds: 2, nowMs: 2500);
-        Assert.AreEqual(1, stage);
-    }
-
-    [TestMethod]
-    public void DisabledTripDoesNotAdvanceOnThatSensor()
-    {
-        var follower = new FanCurveFollower();
-        var quiet = FanCurveProfile.DefaultStages(0);
-        // Quiet stage 5: CPU rise 127, GPU rise 80 — only GPU can advance to stage 6.
-        follower.Evaluate(90, 75, quiet, 0, 0);
-        var (_, _, stage) = follower.Evaluate(100, 75, quiet, 0, 1000);
-        Assert.IsLessThanOrEqualTo(5, stage);
-        (_, _, stage) = follower.Evaluate(100, 80, quiet, 0, 2000);
-        Assert.AreEqual(6, stage);
-    }
-
-    [TestMethod]
-    public void NewProfilesKeepReferenceTemperaturesWithZeroCoolingRequests()
+    public void NewProfilesKeepFactoryTemperaturesWithZeroRequests()
     {
         var balanced = FanCurveProfile.CreateDefault(1);
-        Assert.HasCount(12, balanced.Stages);
-        Assert.AreEqual(0, balanced.Stages[0].CpuTargetRpm);
-        Assert.AreEqual(0, balanced.Stages[1].CpuDutyPercent);
-        Assert.AreEqual(0, balanced.Stages[3].CpuDutyPercent);
-        Assert.AreEqual(0, balanced.Stages[11].CpuDutyPercent);
+        CollectionAssert.AreEqual(new[] { 56, 65, 72, 78, 84, 89 }, balanced.CpuPoints.Select(p => p.TemperatureC).ToArray());
+        CollectionAssert.AreEqual(new[] { 50, 56, 62, 68, 73, 77 }, balanced.GpuPoints.Select(p => p.TemperatureC).ToArray());
+        Assert.IsTrue(balanced.CpuPoints.All(p => p.DutyPercent == 0));
+        Assert.AreEqual(0, balanced.CpuLeadInPercent);
         CollectionAssert.AreEqual(
-            FanCurveProfile.DefaultStages(0).Select(s => s.CpuTargetRpm).ToArray(),
-            FanCurveProfile.DefaultStages(6).Select(s => s.CpuTargetRpm).ToArray());
+            FanCurveProfile.CreateDefault(0).CpuPoints.Select(p => p.TemperatureC).ToArray(),
+            FanCurveProfile.CreateDefault(6).CpuPoints.Select(p => p.TemperatureC).ToArray());
     }
 
     [TestMethod]
-    public void PerModeMaxChoiceDoesNotReplaceSavedStagesOrLeakToAnotherProfile()
+    public void PerModeMaxChoiceDoesNotReplaceSavedCurvesOrLeakToAnotherProfile()
     {
-        var turbo = new FanCurveProfile { ControlMode = FanControlMode.Max, Stages = FanCurveProfile.DefaultStages(5) };
+        var turbo = new FanCurveProfile { ControlMode = FanControlMode.Max, CpuPoints = P((60, 40)) };
         var balanced = new FanCurveProfile();
         var draft = turbo.Copy();
         Assert.AreEqual(FanControlMode.Max, draft.ControlMode);
         Assert.AreEqual(FanControlMode.Auto, balanced.ControlMode);
         draft.ControlMode = FanControlMode.Custom;
+        draft.CpuPoints[0].DutyPercent = 90;
         Assert.AreEqual(FanControlMode.Max, turbo.ControlMode);
-        Assert.AreEqual(2150, turbo.Stages[1].CpuTargetRpm);
+        Assert.AreEqual(40, turbo.CpuPoints[0].DutyPercent, "Copy() must not share points.");
     }
 
     [TestMethod]
@@ -183,71 +180,10 @@ public class FanCurveFollowerTests
         Assert.AreEqual(FanControlMode.Max, FanCurveStorage.DecodeControlMode(null, true, true, 1));
     }
 
-    // Points: (50 °C, 20 %), (60 °C, 60 %), (70 °C, 100 %); 10 % below the first point.
-    private static FanCurveProfile TwoRampProfile(FanCurveInterpolation interpolation, int hysteresis = 3, int delay = 0) => new()
-    {
-        Interpolation = interpolation,
-        HysteresisCelsius = hysteresis,
-        DecreaseDelaySeconds = delay,
-        CpuMaxRpm = 100, GpuMaxRpm = 100,
-        Stages =
-        [
-            new FanStage { CpuRiseC = 50, GpuRiseC = 50, CpuTargetRpm = 10, GpuTargetRpm = 10, CpuMaximumRpm = 100, GpuMaximumRpm = 100 },
-            new FanStage { CpuRiseC = 60, GpuRiseC = 60, CpuTargetRpm = 20, GpuTargetRpm = 20, CpuMaximumRpm = 100, GpuMaximumRpm = 100 },
-            new FanStage { CpuRiseC = 70, GpuRiseC = 70, CpuTargetRpm = 60, GpuTargetRpm = 60, CpuMaximumRpm = 100, GpuMaximumRpm = 100 },
-            new FanStage { CpuRiseC = 127, GpuRiseC = 127, CpuTargetRpm = 100, GpuTargetRpm = 100, CpuMaximumRpm = 100, GpuMaximumRpm = 100 },
-        ]
-    };
-
-    [TestMethod]
-    public void LinearCurveRampsBetweenPointsAndHoldsOutsideThem()
-    {
-        var stages = TwoRampProfile(FanCurveInterpolation.Linear).Stages;
-        Assert.AreEqual(10, FanCurveFollower.LinearDuty(45, stages, false, out _));
-        Assert.AreEqual(20, FanCurveFollower.LinearDuty(50, stages, false, out _));
-        Assert.AreEqual(40, FanCurveFollower.LinearDuty(55, stages, false, out _));
-        Assert.AreEqual(80, FanCurveFollower.LinearDuty(65, stages, false, out _));
-        Assert.AreEqual(100, FanCurveFollower.LinearDuty(70, stages, false, out _));
-        Assert.AreEqual(100, FanCurveFollower.LinearDuty(90, stages, false, out _));
-    }
-
-    [TestMethod]
-    public void LinearCurveWaitsForTheHysteresisBeforeSlowingDown()
-    {
-        var follower = new FanCurveFollower();
-        var profile = TwoRampProfile(FanCurveInterpolation.Linear, hysteresis: 3);
-        Assert.AreEqual(80, follower.EvaluateProfile(65, 65, profile, 1).CpuPercent);
-        Assert.AreEqual(80, follower.EvaluateProfile(63, 63, profile, 2).CpuPercent);
-        Assert.AreEqual(68, follower.EvaluateProfile(63, 62, profile, 3).GpuPercent);
-        Assert.AreEqual(88, follower.EvaluateProfile(67, 67, profile, 4).CpuPercent);
-    }
-
-    [TestMethod]
-    public void SteppedCurveWithoutHysteresisDropsBelowTheTripOnly()
-    {
-        var follower = new FanCurveFollower();
-        var profile = TwoRampProfile(FanCurveInterpolation.Stepped, hysteresis: 0);
-        Assert.AreEqual(20, follower.EvaluateProfile(50, 50, profile, 1).CpuPercent);
-        Assert.AreEqual(20, follower.EvaluateProfile(50, 50, profile, 2).CpuPercent);
-        Assert.AreEqual(10, follower.EvaluateProfile(49, 49, profile, 3).CpuPercent);
-    }
-
-    [TestMethod]
-    public void DecreaseDelayHoldsTheHigherRequestUntilItExpires()
-    {
-        var follower = new FanCurveFollower();
-        var profile = TwoRampProfile(FanCurveInterpolation.Stepped, hysteresis: 0, delay: 5);
-        Assert.AreEqual(100, follower.EvaluateProfile(75, 75, profile, 1_000).CpuPercent);
-        Assert.AreEqual(100, follower.EvaluateProfile(55, 55, profile, 2_000).CpuPercent);
-        Assert.AreEqual(100, follower.EvaluateProfile(55, 55, profile, 6_999).CpuPercent);
-        Assert.AreEqual(20, follower.EvaluateProfile(55, 55, profile, 7_000).CpuPercent);
-        Assert.AreEqual(100, follower.EvaluateProfile(75, 75, profile, 7_500).CpuPercent);
-    }
-
     [TestMethod]
     public void CurveBehaviorIsClampedAndCopied()
     {
-        var profile = TwoRampProfile(FanCurveInterpolation.Linear, hysteresis: 50, delay: 99);
+        var profile = Profile(FanCurveInterpolation.Linear, hysteresis: 50, delay: 99);
         profile.Normalize(1);
         Assert.AreEqual(FanCurveProfile.MaxHysteresisCelsius, profile.HysteresisCelsius);
         Assert.AreEqual(FanCurveProfile.MaxDecreaseDelaySeconds, profile.DecreaseDelaySeconds);
@@ -255,5 +191,60 @@ public class FanCurveFollowerTests
         Assert.AreEqual(FanCurveInterpolation.Linear, copy.Interpolation);
         Assert.AreEqual(profile.HysteresisCelsius, copy.HysteresisCelsius);
         Assert.AreEqual(profile.DecreaseDelaySeconds, copy.DecreaseDelaySeconds);
+        Assert.AreEqual(10, copy.CpuLeadInPercent);
+    }
+
+    [TestMethod]
+    public void NormalizeSortsDeduplicatesCapsAndKeepsRequestsNonDecreasing()
+    {
+        int leadIn = 30;
+        var points = FanCurveMath.Normalize(
+            P((70, 50), (50, 10), (50, 40), (130, 90), (60, 20), (20, 5)), ref leadIn);
+        CollectionAssert.AreEqual(new[] { 40, 50, 51, 60, 70, 100 }, points.Select(p => p.TemperatureC).ToArray());
+        CollectionAssert.AreEqual(new[] { 30, 30, 40, 40, 50, 90 }, points.Select(p => p.DutyPercent).ToArray());
+
+        int lead = 0;
+        var many = FanCurveMath.Normalize(Enumerable.Range(0, 20).Select(i => new FanCurvePoint(40 + i * 3, i)), ref lead);
+        Assert.HasCount(FanCurveMath.MaxPointsPerFan, many);
+    }
+
+    [TestMethod]
+    public void EmptyCurveFallsBackToTheModeDefaults()
+    {
+        var profile = new FanCurveProfile { CpuPoints = new(), GpuPoints = P((70, 40)) };
+        profile.Normalize(4);
+        CollectionAssert.AreEqual(FanCurveProfile.CreateDefault(4).CpuPoints.Select(p => p.TemperatureC).ToArray(),
+            profile.CpuPoints.Select(p => p.TemperatureC).ToArray());
+        Assert.HasCount(1, profile.GpuPoints);
+    }
+
+    [TestMethod]
+    public void CopyCurveCopiesPointsAndLeadInToTheOtherFan()
+    {
+        var profile = Profile();
+        profile.CopyCurve(fromGpu: false);
+        CollectionAssert.AreEqual(profile.CpuPoints.Select(p => (p.TemperatureC, p.DutyPercent)).ToArray(),
+            profile.GpuPoints.Select(p => (p.TemperatureC, p.DutyPercent)).ToArray());
+        Assert.AreEqual(10, profile.GpuLeadInPercent);
+        profile.GpuPoints[0].DutyPercent = 99;
+        Assert.AreEqual(20, profile.CpuPoints[0].DutyPercent, "The copy is independent.");
+    }
+
+    [TestMethod]
+    public void LegacyStagesMigrateToPerFanPoints()
+    {
+        // Stage i's request starts at stage i-1's rise; the chain ends at the first disabled rise.
+        var stages = new[]
+        {
+            new FanStage { CpuRiseC = 55, GpuRiseC = 50, CpuTargetRpm = 640, GpuTargetRpm = 0 },
+            new FanStage { CpuRiseC = 65, GpuRiseC = 127, CpuTargetRpm = 1280, GpuTargetRpm = 3200 },
+            new FanStage { CpuRiseC = 127, GpuRiseC = 127, CpuTargetRpm = 3200, GpuTargetRpm = 6400 },
+        };
+        var (cpu, cpuLead) = FanCurveMath.FromStages(stages, gpu: false);
+        var (gpu, gpuLead) = FanCurveMath.FromStages(stages, gpu: true);
+        Assert.AreEqual(10, cpuLead);
+        CollectionAssert.AreEqual(new[] { (55, 20), (65, 50) }, cpu.Select(p => (p.TemperatureC, p.DutyPercent)).ToArray());
+        Assert.AreEqual(0, gpuLead);
+        CollectionAssert.AreEqual(new[] { (50, 50) }, gpu.Select(p => (p.TemperatureC, p.DutyPercent)).ToArray());
     }
 }

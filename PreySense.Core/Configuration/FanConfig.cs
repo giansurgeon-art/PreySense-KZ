@@ -41,7 +41,19 @@ namespace PreySense.Core.Configuration
         };
     }
 
-    /// <summary>Persisted fan stage: separate CPU/GPU trip °C and duties. No fall/RPM fields.</summary>
+    /// <summary>Persisted curve point: from <see cref="TempC"/> up, request <see cref="DutyPercent"/>.</summary>
+    public sealed class FanPointConfig
+    {
+        public int TempC { get; set; }
+        public int DutyPercent { get; set; }
+
+        public FanPointConfig() { }
+        public FanPointConfig(FanCurvePoint point) { TempC = point.TemperatureC; DutyPercent = point.DutyPercent; }
+        public FanCurvePoint ToPoint() => new(TempC, DutyPercent);
+        public FanPointConfig Clone() => (FanPointConfig)MemberwiseClone();
+    }
+
+    /// <summary>Legacy shared fan stage (CPU/GPU trip °C and duties). Read only to migrate older configs.</summary>
     public sealed class FanStageConfig
     {
         public int? CpuTempC { get; set; }
@@ -122,9 +134,21 @@ namespace PreySense.Core.Configuration
         /// <summary>Seconds a lower fan request must persist before it is applied (0-30 s).</summary>
         public int DecreaseDelaySeconds { get; set; } = 0;
 
+        /// <summary>CPU fan curve points (°C ascending, 1-12).</summary>
+        public FanPointConfig[]? CpuPoints { get; set; }
+        /// <summary>GPU fan curve points (°C ascending, 1-12).</summary>
+        public FanPointConfig[]? GpuPoints { get; set; }
+        /// <summary>CPU request below the first point.</summary>
+        public int CpuLeadInPercent { get; set; }
+        /// <summary>GPU request below the first point.</summary>
+        public int GpuLeadInPercent { get; set; }
+
         private FanStageConfig[]? _stages;
 
-        /// <summary>Reachable stages, including the terminal plateau; unused EC slots are omitted.</summary>
+        /// <summary>
+        /// Legacy shared stages. Read when no points are saved yet, converted to points, and no longer written.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public FanStageConfig[]? Stages
         {
             get => _stages;
@@ -160,8 +184,36 @@ namespace PreySense.Core.Configuration
             Interpolation = (int)profile.Interpolation,
             HysteresisCelsius = profile.HysteresisCelsius,
             DecreaseDelaySeconds = profile.DecreaseDelaySeconds,
-            Stages = profile.Stages.Select(s => new FanStageConfig(s)).ToArray()
+            CpuPoints = profile.CpuPoints.Select(point => new FanPointConfig(point)).ToArray(),
+            GpuPoints = profile.GpuPoints.Select(point => new FanPointConfig(point)).ToArray(),
+            CpuLeadInPercent = profile.CpuLeadInPercent,
+            GpuLeadInPercent = profile.GpuLeadInPercent
         };
+
+        /// <summary>Writes a profile's curves and drops the legacy stages.</summary>
+        public void StoreCurves(FanCurveProfile profile)
+        {
+            CpuPoints = profile.CpuPoints.Select(point => new FanPointConfig(point)).ToArray();
+            GpuPoints = profile.GpuPoints.Select(point => new FanPointConfig(point)).ToArray();
+            CpuLeadInPercent = profile.CpuLeadInPercent;
+            GpuLeadInPercent = profile.GpuLeadInPercent;
+            _stages = null;
+        }
+
+        /// <summary>Reads saved curves into a profile (a missing fan keeps the profile's default).</summary>
+        public void ApplyCurvesTo(FanCurveProfile profile)
+        {
+            if (CpuPoints is { Length: > 0 } cpu)
+            {
+                profile.CpuPoints = cpu.Where(point => point != null).Select(point => point.ToPoint()).ToList();
+                profile.CpuLeadInPercent = CpuLeadInPercent;
+            }
+            if (GpuPoints is { Length: > 0 } gpu)
+            {
+                profile.GpuPoints = gpu.Where(point => point != null).Select(point => point.ToPoint()).ToList();
+                profile.GpuLeadInPercent = GpuLeadInPercent;
+            }
+        }
 
         public ModeFanCurveConfig Clone() => new()
         {
@@ -172,6 +224,10 @@ namespace PreySense.Core.Configuration
             Interpolation = Interpolation,
             HysteresisCelsius = HysteresisCelsius,
             DecreaseDelaySeconds = DecreaseDelaySeconds,
+            CpuPoints = CpuPoints?.Select(point => point?.Clone()!).ToArray(),
+            GpuPoints = GpuPoints?.Select(point => point?.Clone()!).ToArray(),
+            CpuLeadInPercent = CpuLeadInPercent,
+            GpuLeadInPercent = GpuLeadInPercent,
             _stages = _stages?.Select(s => s?.Clone()!).ToArray()
         };
     }

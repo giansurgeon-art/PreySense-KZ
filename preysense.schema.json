@@ -726,6 +726,35 @@
           "default": 0,
           "title": "Fan Speed Decrease Delay"
         },
+        "CpuPoints": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/definitions/FanPoint" },
+          "title": "CPU fan curve",
+          "description": "Points in ascending °C; from each point's temperature up, its request applies (Stepped) or ramps to the next point (Linear)."
+        },
+        "GpuPoints": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/definitions/FanPoint" },
+          "title": "GPU fan curve"
+        },
+        "CpuLeadInPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "title": "CPU request below the first point"
+        },
+        "GpuLeadInPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "title": "GPU request below the first point"
+        },
         "Stages": {
           "type": "array",
           "minItems": 1,
@@ -733,10 +762,19 @@
           "items": {
             "$ref": "#/definitions/FanStage"
           },
-          "title": "Stages",
-          "description": "Only reachable stages are stored, including the final plateau; 127 disables that sensor transition."
+          "title": "Stages (legacy)",
+          "description": "Older shared-stage format. Read once to migrate to CpuPoints/GpuPoints, then no longer written."
         }
       }
+    },
+    "FanPoint": {
+      "type": "object",
+      "properties": {
+        "TempC": { "type": "integer", "minimum": 40, "maximum": 100, "title": "Temperature (°C)" },
+        "DutyPercent": { "type": "integer", "minimum": 0, "maximum": 100, "title": "Requested fan boost (%)" }
+      },
+      "required": [ "TempC", "DutyPercent" ],
+      "additionalProperties": false
     },
     "FanStage": {
       "type": "object",

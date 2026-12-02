@@ -3,87 +3,59 @@ namespace PreySense.Mode;
 /// <summary>
 /// Follows a custom fan curve: increases apply immediately; decreases wait for the temperature to fall by
 /// the hysteresis and, optionally, for the lower request to persist for the decrease delay. No timer or keepalive.
+/// The request itself always comes from <see cref="FanCurveMath"/>, the same math the editor graph draws.
 /// </summary>
 public sealed class FanCurveFollower
 {
     public const int CoolingHysteresisCelsius = FanCurveProfile.DefaultHysteresisCelsius;
-    private int _cpuStage, _gpuStage;
+    // Current point per fan: -1 = lead-in (below the first point).
+    private int _cpuPoint = -1, _gpuPoint = -1;
     private int? _cpuEffectiveTemp, _gpuEffectiveTemp;
     private int? _cpuLastDuty, _gpuLastDuty;
     private long? _cpuDecreaseSinceMs, _gpuDecreaseSinceMs;
-    public int CpuStage => _cpuStage;
-    public int GpuStage => _gpuStage;
+
+    /// <summary>Diagnostics: 0 = lead-in, N = the Nth point is in effect.</summary>
+    public int CpuStage => _cpuPoint + 1;
+    public int GpuStage => _gpuPoint + 1;
     public int? CpuPendingStage => null;
     public int? GpuPendingStage => null;
-
-    /// <summary>Stepped evaluation with the default hysteresis and no decrease delay.</summary>
-    public (int CpuPercent, int GpuPercent, int Stage) Evaluate(
-        int cpuTemp, int gpuTemp, FanStage[] stages, int delaySeconds = 0, long nowMs = 0)
-    {
-        if (stages == null || stages.Length == 0) return (0, 0, 0);
-        _cpuStage = Follow(cpuTemp, stages, false, _cpuStage, CoolingHysteresisCelsius);
-        _gpuStage = Follow(GpuOrCpu(cpuTemp, gpuTemp), stages, true, _gpuStage, CoolingHysteresisCelsius);
-        return (stages[_cpuStage].CpuDutyPercent, stages[_gpuStage].GpuDutyPercent, Math.Max(_cpuStage, _gpuStage));
-    }
 
     /// <summary>Evaluates a profile with its interpolation, hysteresis and decrease delay.</summary>
     public (int CpuPercent, int GpuPercent, int Stage) EvaluateProfile(
         int cpuTemp, int gpuTemp, FanCurveProfile profile, long nowMs = 0)
     {
-        var stages = profile?.Stages;
-        if (stages == null || stages.Length == 0) return (0, 0, 0);
-        int hysteresis = Math.Clamp(profile!.HysteresisCelsius, 0, FanCurveProfile.MaxHysteresisCelsius);
+        if (profile == null) return (0, 0, 0);
+        int hysteresis = Math.Clamp(profile.HysteresisCelsius, 0, FanCurveProfile.MaxHysteresisCelsius);
         int delaySeconds = Math.Clamp(profile.DecreaseDelaySeconds, 0, FanCurveProfile.MaxDecreaseDelaySeconds);
         long now = nowMs > 0 ? nowMs : Environment.TickCount64;
         int cpu = Math.Clamp(cpuTemp, 0, 125);
         int gpu = Math.Clamp(GpuOrCpu(cpuTemp, gpuTemp), 0, 125);
 
-        int cpuDuty, gpuDuty;
-        if (profile.Interpolation == FanCurveInterpolation.Linear)
-        {
-            int cpuEffective = UpdateEffectiveTemp(cpu, ref _cpuEffectiveTemp, hysteresis);
-            int gpuEffective = UpdateEffectiveTemp(gpu, ref _gpuEffectiveTemp, hysteresis);
-            cpuDuty = LinearDuty(cpuEffective, stages, false, out _cpuStage);
-            gpuDuty = LinearDuty(gpuEffective, stages, true, out _gpuStage);
-        }
-        else
-        {
-            _cpuStage = Follow(cpu, stages, false, _cpuStage, hysteresis);
-            _gpuStage = Follow(gpu, stages, true, _gpuStage, hysteresis);
-            cpuDuty = stages[_cpuStage].CpuDutyPercent;
-            gpuDuty = stages[_gpuStage].GpuDutyPercent;
-        }
+        int cpuDuty = Follow(profile, gpu: false, cpu, hysteresis, ref _cpuPoint, ref _cpuEffectiveTemp);
+        int gpuDuty = Follow(profile, gpu: true, gpu, hysteresis, ref _gpuPoint, ref _gpuEffectiveTemp);
 
         cpuDuty = DelayDecrease(cpuDuty, delaySeconds, now, ref _cpuLastDuty, ref _cpuDecreaseSinceMs);
         gpuDuty = DelayDecrease(gpuDuty, delaySeconds, now, ref _gpuLastDuty, ref _gpuDecreaseSinceMs);
-        return (cpuDuty, gpuDuty, Math.Max(_cpuStage, _gpuStage));
+        return (cpuDuty, gpuDuty, Math.Max(CpuStage, GpuStage));
     }
 
-    /// <summary>
-    /// Duty at a steady temperature on the linear curve. Points are (previous stage's rise, stage duty), the
-    /// same points the editor draws; below the first point the first stage's duty holds, past the last it plateaus.
-    /// </summary>
-    public static int LinearDuty(int temperature, FanStage[] stages, bool gpu, out int stage)
+    private static int Follow(FanCurveProfile profile, bool gpu, int temperature, int hysteresis,
+        ref int current, ref int? effectiveTemp)
     {
-        stage = 0;
-        int previousTemp = 0, previousDuty = stages[0].DutyPercent(gpu);
-        for (int i = 1; i < stages.Length && stages[i - 1].HasActiveRise(gpu); i++)
+        var points = profile.Points(gpu);
+        int leadIn = profile.LeadIn(gpu);
+        if (profile.Interpolation == FanCurveInterpolation.Linear)
         {
-            int pointTemp = stages[i - 1].RiseCelsius(gpu);
-            int pointDuty = stages[i].DutyPercent(gpu);
-            if (temperature < pointTemp)
-            {
-                // Below the first point the lead-in holds; between points the request ramps.
-                if (i == 1 || pointTemp <= previousTemp) return previousDuty;
-                double fraction = (temperature - previousTemp) / (double)(pointTemp - previousTemp);
-                return Math.Clamp((int)Math.Round(previousDuty + (pointDuty - previousDuty) * fraction,
-                    MidpointRounding.AwayFromZero), 0, 100);
-            }
-            stage = i;
-            previousTemp = pointTemp;
-            previousDuty = pointDuty;
+            // Ramp on an effective temperature that rises at once and only drops after falling by the hysteresis.
+            int effective = UpdateEffectiveTemp(temperature, ref effectiveTemp, hysteresis);
+            current = FanCurveMath.PointIndexAt(points, effective);
+            return FanCurveMath.RequestAt(points, leadIn, FanCurveInterpolation.Linear, effective);
         }
-        return previousDuty;
+
+        current = Math.Clamp(current, -1, points.Count - 1);
+        while (current < points.Count - 1 && temperature >= points[current + 1].TemperatureC) current++;
+        while (current >= 0 && Cooled(temperature, points[current].TemperatureC, hysteresis)) current--;
+        return current < 0 ? Math.Clamp(leadIn, 0, 100) : points[current].DutyPercent;
     }
 
     private static int GpuOrCpu(int cpuTemp, int gpuTemp) => gpuTemp is > 0 and <= 125 ? gpuTemp : cpuTemp;
@@ -111,22 +83,13 @@ public sealed class FanCurveFollower
         return duty;
     }
 
-    private static bool Reached(int temperature, int rise) => rise < FanStage.DisabledTripCelsius && temperature >= rise;
-    // With no hysteresis the stage drops as soon as the temperature is below its trip, so it cannot flap at the trip.
-    private static bool Cooled(int temperature, int rise, int hysteresis) =>
-        rise >= FanStage.DisabledTripCelsius || (hysteresis <= 0 ? temperature < rise : temperature <= rise - hysteresis);
-    private static int Follow(int temperature, FanStage[] stages, bool gpu, int current, int hysteresis)
-    {
-        int stage = Math.Clamp(current, 0, stages.Length - 1);
-        int Rise(int index) => stages[index].RiseCelsius(gpu);
-        while (stage < stages.Length - 1 && Reached(temperature, Rise(stage))) stage++;
-        while (stage > 0 && Cooled(temperature, Rise(stage - 1), hysteresis)) stage--;
-        return stage;
-    }
+    // With no hysteresis a point drops as soon as the temperature is below it, so it cannot flap at the trip.
+    private static bool Cooled(int temperature, int pointCelsius, int hysteresis) =>
+        hysteresis <= 0 ? temperature < pointCelsius : temperature <= pointCelsius - hysteresis;
 
     public void Reset()
     {
-        _cpuStage = _gpuStage = 0;
+        _cpuPoint = _gpuPoint = -1;
         _cpuEffectiveTemp = _gpuEffectiveTemp = null;
         _cpuLastDuty = _gpuLastDuty = null;
         _cpuDecreaseSinceMs = _gpuDecreaseSinceMs = null;

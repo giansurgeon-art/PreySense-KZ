@@ -131,6 +131,17 @@ public class AllWindowsLoadTests
                             // Render the fan curve editor, the densest state of that window.
                             custom.IsChecked = true;
                             window.UpdateLayout();
+                            if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 }
+                                && window.FindName("Curve") is PreySense.Frontend.Controls.WpfFanCurveControl curve)
+                            {
+                                // A representative curve for review: lead-in, ramp, live temperature, a selected point.
+                                curve.Points = [new(50, 20), new(60, 35), new(70, 60), new(80, 85), new(88, 100)];
+                                curve.LeadIn = 10;
+                                curve.Interpolation = PreySense.Mode.FanCurveInterpolation.Linear;
+                                curve.CurrentCelsius = 64;
+                                curve.SelectedIndex = 2;
+                                window.UpdateLayout();
+                            }
                         }
                         SaveSnapshot(window);
                     }

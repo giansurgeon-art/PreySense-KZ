@@ -1,6 +1,5 @@
 using System.Text.Json;
 using PreySense.Core.Configuration;
-using PreySense.Frontend.Views;
 using PreySense.Mode;
 
 namespace PreySense.Tests;
@@ -8,66 +7,82 @@ namespace PreySense.Tests;
 [TestClass]
 public class FanCurveStorageTests
 {
+    private static (int, int)[] Shape(IEnumerable<FanCurvePoint> points) =>
+        points.Select(point => (point.TemperatureC, point.DutyPercent)).ToArray();
+
     [TestMethod]
-    [DataRow((byte)0, 7)]
-    [DataRow((byte)1, 7)]
-    [DataRow((byte)4, 7)]
-    [DataRow((byte)5, 8)]
-    [DataRow((byte)6, 7)]
-    public void CompactStagesPreserveEveryReachableDuty(byte mode, int count)
+    [DataRow((byte)0)]
+    [DataRow((byte)1)]
+    [DataRow((byte)4)]
+    [DataRow((byte)5)]
+    [DataRow((byte)6)]
+    public void PointsRoundTripThroughJsonForEveryMode(byte mode)
     {
         var original = FanCurveProfile.CreateDefault(mode);
+        original.CpuPoints[0].DutyPercent = 15;
+        original.GpuLeadInPercent = 5;
+        original.Normalize(mode);
+        var config = new ModeFanCurveConfig();
+        config.StoreCurves(original);
+        string json = JsonSerializer.Serialize(config);
+        StringAssert.DoesNotMatch(json, new System.Text.RegularExpressions.Regex("\"Stages\""), "Legacy stages are no longer written.");
+
+        var restored = FanCurveProfile.CreateDefault(mode);
+        JsonSerializer.Deserialize<ModeFanCurveConfig>(json)!.ApplyCurvesTo(restored);
+        restored.Normalize(mode);
+        CollectionAssert.AreEqual(Shape(original.CpuPoints), Shape(restored.CpuPoints));
+        CollectionAssert.AreEqual(Shape(original.GpuPoints), Shape(restored.GpuPoints));
+        Assert.AreEqual(5, restored.GpuLeadInPercent);
+    }
+
+    [TestMethod]
+    public void LegacyStagesMigrateWithTheSameRequestsAtEveryTemperature()
+    {
+        // A saved curve in the previous shared-stage format: lead-in 10/0 %, then rising requests.
+        const string saved = """
+            {"ControlMode":2,"Stages":[
+              {"CpuTempC":55,"GpuTempC":50,"CpuDutyPercent":10,"GpuDutyPercent":0},
+              {"CpuTempC":65,"GpuTempC":60,"CpuDutyPercent":30,"GpuDutyPercent":25},
+              {"CpuTempC":127,"GpuTempC":127,"CpuDutyPercent":70,"GpuDutyPercent":80}]}
+            """;
+        var stored = JsonSerializer.Deserialize<ModeFanCurveConfig>(saved)!;
+        Assert.IsNull(stored.CpuPoints);
+        var profile = FanCurveProfile.CreateDefault(1);
+        profile.ApplyLegacyStages(stored.Stages!.Select(stage => stage.ToFanStage()).ToArray());
+        profile.Normalize(1);
+
+        Assert.AreEqual(10, profile.CpuLeadInPercent);
+        CollectionAssert.AreEqual(new[] { (55, 30), (65, 70) }, Shape(profile.CpuPoints));
+        Assert.AreEqual(0, profile.GpuLeadInPercent);
+        CollectionAssert.AreEqual(new[] { (50, 25), (60, 80) }, Shape(profile.GpuPoints));
+        // Same steady requests the stage follower produced: lead-in below the first trip, then each stage.
+        Assert.AreEqual(10, profile.RequestAt(gpu: false, 54));
+        Assert.AreEqual(30, profile.RequestAt(gpu: false, 60));
+        Assert.AreEqual(70, profile.RequestAt(gpu: false, 100));
+        Assert.AreEqual(80, profile.RequestAt(gpu: true, 60));
+    }
+
+    [TestMethod]
+    public void SavedPointsWinOverLegacyStagesAndSavingDropsThem()
+    {
         var config = new ModeFanCurveConfig
         {
-            Stages = original.Stages.Select(stage => new FanStageConfig(stage)).ToArray()
+            Stages = [new FanStageConfig { CpuTempC = 60, GpuTempC = 60, CpuDutyPercent = 90, GpuDutyPercent = 90 }],
+            CpuPoints = [new FanPointConfig { TempC = 70, DutyPercent = 40 }]
         };
-        Assert.HasCount(count, config.Stages!);
-        var roundTrip = JsonSerializer.Deserialize<ModeFanCurveConfig>(JsonSerializer.Serialize(config))!;
-        var restored = new FanCurveProfile { Stages = roundTrip.Stages!.Select(stage => stage.ToFanStage()).ToArray() };
-        restored.Normalize(mode);
-        Assert.HasCount(FanCurveProfile.StageCount, restored.Stages);
-        var before = new FanCurveFollower();
-        var after = new FanCurveFollower();
-        foreach (int cpu in new[] { 20, 40, 55, 70, 85, 100, 125, 80, 40 })
-            foreach (int gpu in new[] { 20, 40, 55, 70, 85, 100, 125, 80, 40 })
-                Assert.AreEqual(before.Evaluate(cpu, gpu, original.Stages),
-                    after.Evaluate(cpu, gpu, restored.Stages), $"CPU={cpu}, GPU={gpu}");
+        var profile = FanCurveProfile.CreateDefault(1);
+        config.ApplyCurvesTo(profile);
+        CollectionAssert.AreEqual(new[] { (70, 40) }, Shape(profile.CpuPoints));
+        config.StoreCurves(profile);
+        Assert.IsNull(config.Stages);
     }
 
     [TestMethod]
-    public void GraphCreationForBothTabsDoesNotModifyTheCurve()
+    public void CloneDoesNotSharePoints()
     {
-        var profile = FanCurveProfile.CreateDefault(0);
-        string before = JsonSerializer.Serialize(profile.Stages);
-        var cpu = FanCurveWindow.BuildGraph(profile.Stages, gpu: false);
-        var gpu = FanCurveWindow.BuildGraph(profile.Stages, gpu: true);
-        Assert.HasCount(5, cpu.StageIndices);
-        Assert.HasCount(6, gpu.StageIndices);
-        Assert.AreEqual(before, JsonSerializer.Serialize(profile.Stages));
-    }
-
-    [TestMethod]
-    public void GraphIncludesAReachableLastSlot()
-    {
-        var stages = new[]
-        {
-            new FanStage { CpuRiseC = 60, GpuRiseC = 60 },
-            new FanStage { CpuRiseC = 127, GpuRiseC = 127, CpuTargetRpm = 6400 }
-        };
-        var graph = FanCurveWindow.BuildGraph(stages, gpu: false);
-        CollectionAssert.AreEqual(new[] { 1 }, graph.StageIndices);
-        CollectionAssert.AreEqual(new[] { 100 }, graph.Duties);
-    }
-
-    [TestMethod]
-    public void ShortCurveCannotReactivateFactoryTailTransitions()
-    {
-        var profile = new FanCurveProfile
-        {
-            Stages = new[] { new FanStage { CpuRiseC = 60, GpuRiseC = 60 } }
-        };
-        profile.Normalize(5);
-        var result = new FanCurveFollower().Evaluate(125, 125, profile.Stages);
-        Assert.AreEqual(0, result.Stage);
+        var config = new ModeFanCurveConfig { CpuPoints = [new FanPointConfig { TempC = 60, DutyPercent = 10 }] };
+        var clone = config.Clone();
+        clone.CpuPoints![0].DutyPercent = 99;
+        Assert.AreEqual(10, config.CpuPoints[0].DutyPercent);
     }
 }

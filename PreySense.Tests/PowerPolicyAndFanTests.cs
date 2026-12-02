@@ -153,8 +153,8 @@ namespace PreySense.Tests
 
             var def = FanCurveProfile.CreateDefault(1);
             Assert.AreEqual(FanControlMode.Auto, def.ControlMode);
-            Assert.HasCount(FanCurveProfile.StageCount, def.Stages);
-            Assert.AreEqual(0, def.Stages[1].CpuDutyPercent);
+            Assert.IsNotEmpty(def.CpuPoints);
+            Assert.IsTrue(def.CpuPoints.All(point => point.DutyPercent == 0));
         }
 
         [TestMethod]

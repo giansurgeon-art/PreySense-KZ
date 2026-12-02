@@ -49,6 +49,9 @@ public class FanMaxRpmTests
             {
                 cfg.Fans.CpuMaxRpm = 7000;
                 cfg.Fans.GpuMaxRpm = 6000;
+                // A configuration saved before per-fan points: only legacy stages.
+                cfg.Fans.Balanced.CpuPoints = null;
+                cfg.Fans.Balanced.GpuPoints = null;
                 cfg.Fans.Balanced.Stages = [
                     new() { CpuTempC = 60, GpuTempC = 70, CpuDutyPercent = 50, GpuDutyPercent = 25 },
                     new() { CpuTempC = 127, GpuTempC = 127, CpuDutyPercent = 100, GpuDutyPercent = 100 }];
@@ -56,14 +59,15 @@ public class FanMaxRpmTests
             var profile = FanCurveStorage.Load(1);
             Assert.AreEqual(7000, profile.CpuMaxRpm);
             Assert.AreEqual(6000, profile.GpuMaxRpm);
-            Assert.AreEqual(3500, profile.Stages[0].CpuTargetRpm);
-            Assert.AreEqual(1500, profile.Stages[0].GpuTargetRpm);
-            Assert.AreEqual((50, 25, 0), new FanCurveFollower().Evaluate(40, 40, profile.Stages));
-            Assert.AreEqual((100, 100, 1), new FanCurveFollower().Evaluate(80, 80, profile.Stages));
+            // Legacy stages migrate to per-fan points; the configured maximum RPM does not change the requests.
+            Assert.AreEqual(50, profile.CpuLeadInPercent);
+            Assert.AreEqual(25, profile.GpuLeadInPercent);
+            Assert.AreEqual((50, 25, 0), new FanCurveFollower().EvaluateProfile(40, 40, profile, 1));
+            Assert.AreEqual((100, 100, 1), new FanCurveFollower().EvaluateProfile(80, 80, profile, 1));
             var copied = profile.Copy();
             copied.Normalize(1);
-            Assert.AreEqual(7000, copied.Stages[1].CpuTargetRpm);
-            Assert.AreEqual(6000, copied.Stages[1].GpuTargetRpm);
+            Assert.AreEqual(7000, copied.CpuMaxRpm);
+            Assert.AreEqual(6000, copied.GpuMaxRpm);
         }
         finally { store.Save(original); }
     }

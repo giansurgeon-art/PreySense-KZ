@@ -20,25 +20,15 @@ public class FanModeRuntimeTests
         Set(vm, "_fanFollower", new FanCurveFollower());
         return vm;
     }
-    private static FanStage[] FixedDutyStages(int cpuPercent, int gpuPercent)
+    // A flat curve: the lead-in request everywhere below the single point at the top of the range.
+    private static FanCurveProfile FixedDutyProfile(FanControlMode mode, int cpuPercent, int gpuPercent) => new()
     {
-        int cpuRpm = cpuPercent * FanStage.CpuMaxRpm / 100;
-        int gpuRpm = gpuPercent * FanStage.GpuMaxRpm / 100;
-        var stages = new FanStage[FanCurveProfile.StageCount];
-        for (int i = 0; i < stages.Length; i++)
-        {
-            stages[i] = new FanStage
-            {
-                CpuRiseC = FanStage.DisabledTripCelsius,
-                CpuFallC = FanStage.DisabledTripCelsius,
-                GpuRiseC = FanStage.DisabledTripCelsius,
-                GpuFallC = FanStage.DisabledTripCelsius,
-                CpuTargetRpm = cpuRpm,
-                GpuTargetRpm = gpuRpm
-            };
-        }
-        return stages;
-    }
+        ControlMode = mode,
+        CpuLeadInPercent = cpuPercent,
+        CpuPoints = [new FanCurvePoint(FanCurveMath.MaxCelsius, cpuPercent)],
+        GpuLeadInPercent = gpuPercent,
+        GpuPoints = [new FanCurvePoint(FanCurveMath.MaxCelsius, gpuPercent)]
+    };
     private static void Set(object target, string field, object value) =>
         target.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(target, value);
     private static void Run(MainViewModel vm, string method, params object[] args) =>
@@ -47,11 +37,7 @@ public class FanModeRuntimeTests
     {
         Run(vm, "ResetFanFollower");
         Set(vm, "_runningFanProfileMode", (byte)1);
-        Set(vm, "_runningFanProfile", new FanCurveProfile
-        {
-            ControlMode = mode,
-            Stages = FixedDutyStages(40, 50)
-        });
+        Set(vm, "_runningFanProfile", FixedDutyProfile(mode, 40, 50));
     }
 
     [TestMethod]

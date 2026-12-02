@@ -92,8 +92,25 @@
                         </Grid>
                     </StackPanel>
                     <StackPanel x:Name="CurveEditor">
-                    <controls:WpfFanCurveControl x:Name="Curve" Height="230"/>
-                    <controls:SettingValueRow x:Name="RowTemp" Title="Temp" Minimum="40" Maximum="100" Unit="&#xB0;C" ValueCommitted="StageField_Committed" Margin="0,8,0,0"/>
+                    <controls:WpfFanCurveControl x:Name="Curve" Height="240" AutomationProperties.AutomationId="FanCurveGraph"/>
+                    <!-- Point actions: add by double-clicking the graph; remove the selected point; copy this curve to the other fan. -->
+                    <Grid Margin="0,6,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CurveHint" Text="Double-click the graph to add a point" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" Margin="0,0,12,0"
+                                   FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <Button x:Name="BtnRemovePoint" Grid.Column="1" Content="Remove Point" Click="RemovePoint_Click"
+                                Style="{StaticResource OriginalRButtonActionStyle}" Margin="0,0,6,0"
+                                AutomationProperties.AutomationId="BtnRemoveFanPoint"/>
+                        <Button x:Name="BtnCopyCurve" Grid.Column="2" Content="Copy to GPU Fan" Click="CopyCurve_Click"
+                                Style="{StaticResource OriginalRButtonActionStyle}"
+                                AutomationProperties.AutomationId="BtnCopyFanCurve"/>
+                    </Grid>
+                    <controls:SettingValueRow x:Name="RowTemp" Title="Temp" Minimum="40" Maximum="100" Unit="&#xB0;C" ValueCommitted="StageField_Committed"/>
                     <controls:SettingValueRow x:Name="RowDuty" Title="CPU Fan Boost" Minimum="0" Maximum="100" Unit="%" ValueCommitted="StageField_Committed"/>
                     <Grid x:Name="EstimatedRpmRow" Margin="{DynamicResource StandardRowMargin}"
                           IsEnabled="{Binding IsEnabled, ElementName=RowDuty}">

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace PreySense.Mode;
 
@@ -22,10 +23,38 @@ public sealed class FanCurveProfile
     public bool UseSlider { get; set; }
     public int ManualCpuDutyPercent { get; set; } = 0;
     public int ManualGpuDutyPercent { get; set; } = 0;
-    public FanStage[] Stages { get; set; } = DefaultRequestStages(1);
+
+    /// <summary>Independent CPU and GPU curves (1-12 points each, °C → %).</summary>
+    public List<FanCurvePoint> CpuPoints { get; set; } = new();
+    public List<FanCurvePoint> GpuPoints { get; set; } = new();
+    /// <summary>Request below each fan's first point.</summary>
+    public int CpuLeadInPercent { get; set; }
+    public int GpuLeadInPercent { get; set; }
+
     public FanCurveInterpolation Interpolation { get; set; } = FanCurveInterpolation.Stepped;
     public int HysteresisCelsius { get; set; } = DefaultHysteresisCelsius;
     public int DecreaseDelaySeconds { get; set; }
+
+    public List<FanCurvePoint> Points(bool gpu) => gpu ? GpuPoints : CpuPoints;
+    public int LeadIn(bool gpu) => gpu ? GpuLeadInPercent : CpuLeadInPercent;
+    public void SetLeadIn(bool gpu, int percent)
+    {
+        if (gpu) GpuLeadInPercent = percent;
+        else CpuLeadInPercent = percent;
+    }
+
+    /// <summary>Request at a whole temperature for one fan (no hysteresis/delay): the steady-state curve.</summary>
+    public int RequestAt(bool gpu, int temperature) =>
+        FanCurveMath.RequestAt(Points(gpu), LeadIn(gpu), Interpolation, temperature);
+
+    /// <summary>Replaces one fan's curve with a copy of the other fan's.</summary>
+    public void CopyCurve(bool fromGpu)
+    {
+        var source = Points(fromGpu).ConvertAll(point => point.Copy());
+        if (fromGpu) CpuPoints = source;
+        else GpuPoints = source;
+        SetLeadIn(!fromGpu, LeadIn(fromGpu));
+    }
 
     /// <summary>Factory ZBJ-KQ EC 1.08 variant-0 stage tables (RPM targets, rise/fall °C).</summary>
     public static FanStage[] DefaultStages(byte mode) => mode switch
@@ -48,11 +77,30 @@ public sealed class FanCurveProfile
         return stages;
     }
 
-    public static FanCurveProfile CreateDefault(byte mode) => new()
+    /// <summary>
+    /// New and reset curves: the mode's factory temperature ladder with no extra request (0%), so Custom starts
+    /// exactly where the firmware's own curve is and every point is an opt-in boost.
+    /// </summary>
+    public static FanCurveProfile CreateDefault(byte mode)
     {
-        ControlMode = FanControlMode.Auto,
-        Stages = DefaultRequestStages(mode)
-    };
+        var profile = new FanCurveProfile { ControlMode = FanControlMode.Auto };
+        profile.ApplyDefaultCurves(mode);
+        return profile;
+    }
+
+    public void ApplyDefaultCurves(byte mode)
+    {
+        var stages = DefaultRequestStages(mode);
+        (CpuPoints, CpuLeadInPercent) = FanCurveMath.FromStages(stages, gpu: false);
+        (GpuPoints, GpuLeadInPercent) = FanCurveMath.FromStages(stages, gpu: true);
+    }
+
+    /// <summary>Converts the previous shared-stage format (kept only for migrating saved curves).</summary>
+    public void ApplyLegacyStages(IReadOnlyList<FanStage> stages)
+    {
+        (CpuPoints, CpuLeadInPercent) = FanCurveMath.FromStages(stages, gpu: false);
+        (GpuPoints, GpuLeadInPercent) = FanCurveMath.FromStages(stages, gpu: true);
+    }
 
     public FanCurveProfile Copy() => new()
     {
@@ -64,7 +112,10 @@ public sealed class FanCurveProfile
         Interpolation = Interpolation,
         HysteresisCelsius = HysteresisCelsius,
         DecreaseDelaySeconds = DecreaseDelaySeconds,
-        Stages = Clone(Stages)
+        CpuPoints = CpuPoints.ConvertAll(point => point.Copy()),
+        GpuPoints = GpuPoints.ConvertAll(point => point.Copy()),
+        CpuLeadInPercent = CpuLeadInPercent,
+        GpuLeadInPercent = GpuLeadInPercent
     };
 
     public void Normalize() => Normalize(1);
@@ -79,36 +130,18 @@ public sealed class FanCurveProfile
         if (!Enum.IsDefined(Interpolation)) Interpolation = FanCurveInterpolation.Stepped;
         HysteresisCelsius = Math.Clamp(HysteresisCelsius, 0, MaxHysteresisCelsius);
         DecreaseDelaySeconds = Math.Clamp(DecreaseDelaySeconds, 0, MaxDecreaseDelaySeconds);
-        Stages = NormalizeStages(Stages, mode, CpuMaxRpm, GpuMaxRpm);
-    }
-
-    private static FanStage[] NormalizeStages(FanStage[]? source, byte mode, int cpuMaxRpm, int gpuMaxRpm)
-    {
-        var result = DefaultRequestStages(mode);
-        foreach (var stage in result)
+        int cpuLead = CpuLeadInPercent, gpuLead = GpuLeadInPercent;
+        CpuPoints = FanCurveMath.Normalize(CpuPoints, ref cpuLead);
+        GpuPoints = FanCurveMath.Normalize(GpuPoints, ref gpuLead);
+        CpuLeadInPercent = cpuLead;
+        GpuLeadInPercent = gpuLead;
+        // Every fan keeps at least one point; an emptied curve falls back to the mode's default ladder.
+        if (CpuPoints.Count == 0 || GpuPoints.Count == 0)
         {
-            stage.CpuMaximumRpm = cpuMaxRpm;
-            stage.GpuMaximumRpm = gpuMaxRpm;
-            stage.Normalize();
+            var defaults = CreateDefault(mode);
+            if (CpuPoints.Count == 0) { CpuPoints = defaults.CpuPoints; CpuLeadInPercent = defaults.CpuLeadInPercent; }
+            if (GpuPoints.Count == 0) { GpuPoints = defaults.GpuPoints; GpuLeadInPercent = defaults.GpuLeadInPercent; }
         }
-        if (source is not { Length: > 0 }) return result;
-        for (int i = 0; i < StageCount && i < source.Length; i++)
-        {
-            result[i] = source[i]?.Copy() ?? result[i];
-            result[i].CpuMaximumRpm = cpuMaxRpm;
-            result[i].GpuMaximumRpm = gpuMaxRpm;
-            result[i].Normalize();
-        }
-        // Compact storage ends at a terminal plateau. Never restore factory trips
-        // into its omitted tail: a hand-edited shorter curve must stay terminal.
-        if (source.Length < StageCount)
-        {
-            var terminal = result[source.Length - 1];
-            terminal.CpuRiseC = terminal.GpuRiseC = FanStage.DisabledTripCelsius;
-            terminal.Normalize();
-            for (int i = source.Length; i < StageCount; i++) result[i] = terminal.Copy();
-        }
-        return result;
     }
 
     private static FanStage[] Clone(FanStage[] source)
@@ -218,12 +251,14 @@ public static class FanCurveStorage
             profile.Interpolation = (FanCurveInterpolation)fanMode.Interpolation;
             profile.HysteresisCelsius = fanMode.HysteresisCelsius;
             profile.DecreaseDelaySeconds = fanMode.DecreaseDelaySeconds;
-            if (fanMode.Stages is { Length: > 0 } stages)
-                profile.Stages = stages.Select(stage => stage?.ToFanStage(profile.CpuMaxRpm, profile.GpuMaxRpm) ?? new FanStage
+            if (fanMode.CpuPoints is { Length: > 0 } || fanMode.GpuPoints is { Length: > 0 })
+                fanMode.ApplyCurvesTo(profile);
+            else if (fanMode.Stages is { Length: > 0 } stages)
+                profile.ApplyLegacyStages(stages.Select(stage => stage?.ToFanStage(profile.CpuMaxRpm, profile.GpuMaxRpm) ?? new FanStage
                 {
                     CpuRiseC = FanStage.DisabledTripCelsius,
                     GpuRiseC = FanStage.DisabledTripCelsius
-                }).ToArray();
+                }).ToArray());
         }
         catch (Exception ex)
         {
@@ -255,8 +290,7 @@ public static class FanCurveStorage
             fanMode.Interpolation = (int)saved.Interpolation;
             fanMode.HysteresisCelsius = saved.HysteresisCelsius;
             fanMode.DecreaseDelaySeconds = saved.DecreaseDelaySeconds;
-            fanMode.Stages = saved.Stages.Select(stage =>
-                new PreySense.Core.Configuration.FanStageConfig(stage)).ToArray();
+            fanMode.StoreCurves(saved);
         });
     }
 }

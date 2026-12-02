@@ -17,11 +17,8 @@ public partial class FanCurveWindow : Window
     private int _fanTelemetryRevision;
     private static readonly byte[] Modes = [6, 0, 1, 4, 5];
     private readonly Dictionary<byte, FanCurveProfile> _drafts = new();
-    private readonly List<int> _visibleStageIndices = new();
-    private int[] _dutyValues = Array.Empty<int>();
-    private int[] _temperatureLabels = Array.Empty<int>();
-    private int _leadInDuty;
     private byte _mode = 1;
+    private int? _cpuCelsius, _gpuCelsius;
     private bool _gpu, _loading, _applying;
     private FanCurveProfile _profile = new();
     private MainViewModel? _subscribedVm;
@@ -67,7 +64,7 @@ public partial class FanCurveWindow : Window
             }
         };
         Curve.Edited += (_, _) => OnCurveEdited();
-        Curve.SelectionChanged += (_, _) => SyncSelectedStage();
+        Curve.SelectionChanged += (_, _) => SyncSelectedPoint();
         UpdateEditor();
         Loaded += (_, _) =>
         {
@@ -101,6 +98,9 @@ public partial class FanCurveWindow : Window
         CpuFanReading.Text = readings.CpuFan;
         GpuTemperatureReading.Text = readings.GpuTemperature;
         GpuFanReading.Text = readings.GpuFan;
+        _cpuCelsius = snapshot.IsValid && snapshot.CpuTemp > 0 ? snapshot.CpuTemp : null;
+        _gpuCelsius = snapshot.IsValid && snapshot.GpuTemp > 0 ? snapshot.GpuTemp : _cpuCelsius;
+        Curve.CurrentCelsius = _gpu ? _gpuCelsius : _cpuCelsius;
     }
 
     private void SaveDraft()
@@ -126,144 +126,79 @@ public partial class FanCurveWindow : Window
         SyncCurve();
     }
 
-    internal static (int[] StageIndices, int[] Temperatures, int[] Duties, int LeadInDuty)
-        BuildGraph(FanStage[] stages, bool gpu)
-    {
-        // Reachable via this fan's rise. Disabled (127) rise stops the chain.
-        var candidates = new List<(int Stage, int EntryC, int Duty)>();
-        var reachable = new List<int>();
-        for (int i = 0; i < stages.Length; i++)
-        {
-            if (i > 0 && !stages[i - 1].HasActiveRise(gpu))
-                break;
-            reachable.Add(i);
-        }
-
-        int leadInDuty = reachable.Count > 0 ? stages[0].DutyPercent(gpu) : 0;
-        for (int v = 0; v < reachable.Count; v++)
-        {
-            int stageIndex = reachable[v];
-            if (stageIndex == 0)
-                continue;
-
-            var stage = stages[stageIndex];
-            int duty = stage.DutyPercent(gpu);
-            if (!stages[stageIndex - 1].HasActiveRise(gpu))
-                continue;
-            int entryC = Math.Clamp(
-                stages[stageIndex - 1].RiseCelsius(gpu),
-                WpfFanCurveControl.MinCelsius,
-                WpfFanCurveControl.MaxCelsius);
-
-            // Unique X: bump past a colliding previous entry instead of overlaying.
-            if (candidates.Count > 0 && entryC <= candidates[^1].EntryC)
-                entryC = Math.Min(WpfFanCurveControl.MaxCelsius, candidates[^1].EntryC + 1);
-            if (entryC > WpfFanCurveControl.MaxCelsius)
-                continue;
-            candidates.Add((stageIndex, entryC, duty));
-        }
-
-        return (candidates.Select(point => point.Stage).ToArray(),
-            candidates.Select(point => point.EntryC).ToArray(),
-            candidates.Select(point => point.Duty).ToArray(), leadInDuty);
-    }
-
-    private void RebuildVisibleStages()
-    {
-        var graph = BuildGraph(_profile.Stages, _gpu);
-        _visibleStageIndices.Clear();
-        _visibleStageIndices.AddRange(graph.StageIndices);
-        _temperatureLabels = graph.Temperatures;
-        _dutyValues = graph.Duties;
-        _leadInDuty = graph.LeadInDuty;
-    }
-
     private void SyncCurve()
     {
-        int previousStage = SelectedStageIndex;
-        RebuildVisibleStages();
-        Curve.Temperatures = _temperatureLabels;
-        Curve.Values = _dutyValues;
-        Curve.LeadInDuty = _leadInDuty;
-        Curve.Linear = _profile.Interpolation == FanCurveInterpolation.Linear;
-        int visible = previousStage < 0 ? -1 : _visibleStageIndices.IndexOf(previousStage);
-        Curve.SelectedIndex = visible;
+        int previous = Curve.SelectedIndex;
+        Curve.Points = _profile.Points(_gpu);
+        Curve.LeadIn = _profile.LeadIn(_gpu);
+        Curve.Interpolation = _profile.Interpolation;
+        Curve.CurrentCelsius = _gpu ? _gpuCelsius : _cpuCelsius;
+        Curve.SelectedIndex = previous;
         Curve.InvalidateVisual();
-        SyncSelectedStage();
-    }
-
-    private int SelectedStageIndex
-    {
-        get
-        {
-            int visible = Curve.SelectedIndex;
-            return visible >= 0 && visible < _visibleStageIndices.Count
-                ? _visibleStageIndices[visible]
-                : -1;
-        }
+        BtnCopyCurve.Content = LocalizationService.Translate(_gpu ? "Copy to CPU Fan" : "Copy to GPU Fan");
+        SyncSelectedPoint();
     }
 
     private void OnCurveEdited()
     {
-        if (_loading || CustomOption.IsChecked != true || Curve.SelectedIndex < 0) return;
-        int stageIndex = SelectedStageIndex;
-        if (stageIndex < 0) return;
-
-        int visible = Curve.SelectedIndex;
-        if (visible < _temperatureLabels.Length)
-        {
-            WpfFanCurveControl.SetTemperature(_temperatureLabels, visible, _temperatureLabels[visible]);
-            FanStage.ApplyEntryTemperatures(_profile.Stages, _visibleStageIndices, _temperatureLabels, _gpu);
-        }
-
-        ApplyGraphDuties(_profile.Stages, _visibleStageIndices, _dutyValues, _gpu);
-        SyncSelectedStage();
+        if (_loading || CustomOption.IsChecked != true) return;
+        _profile.SetLeadIn(_gpu, Curve.LeadIn);
+        SyncSelectedPoint();
         SaveDraft();
     }
 
-    private FanStage? SelectedStage
+    private void SyncSelectedPoint()
     {
-        get
+        var points = _profile.Points(_gpu);
+        int index = Curve.SelectedIndex;
+        bool isCustom = CustomOption.IsChecked == true;
+        string fan = _gpu ? "GPU" : "CPU";
+        _loading = true;
+        RowDuty.Title = LocalizationService.Format("{0} Fan Boost", fan);
+        RowTemp.Title = LocalizationService.Format("{0} Temp", fan);
+        if (index == WpfFanCurveControl.LeadInIndex)
         {
-            int index = SelectedStageIndex;
-            return index >= 0 ? _profile.Stages[index] : null;
+            // The lead-in has no temperature of its own: it applies below the first point.
+            RowTemp.IsEnabled = false;
+            RowTemp.Value = points.Count > 0 ? points[0].TemperatureC : WpfFanCurveControl.MinCelsius;
+            RowTemp.Title = LocalizationService.Translate("Below First Point");
+            var (min, max) = WpfFanCurveControl.DutyBounds(points, Curve.LeadIn, index);
+            RowDuty.IsEnabled = isCustom;
+            RowDuty.Minimum = min;
+            RowDuty.Maximum = max;
+            RowDuty.Value = Curve.LeadIn;
         }
+        else if (index >= 0 && index < points.Count)
+        {
+            var (minC, maxC) = WpfFanCurveControl.TemperatureBounds(points, index);
+            var (minD, maxD) = WpfFanCurveControl.DutyBounds(points, Curve.LeadIn, index);
+            RowTemp.IsEnabled = RowDuty.IsEnabled = isCustom;
+            RowTemp.Minimum = minC;
+            RowTemp.Maximum = maxC;
+            RowTemp.Value = points[index].TemperatureC;
+            RowDuty.Minimum = minD;
+            RowDuty.Maximum = maxD;
+            RowDuty.Value = points[index].DutyPercent;
+        }
+        else
+        {
+            RowTemp.IsEnabled = RowDuty.IsEnabled = false;
+        }
+        _loading = false;
+        BtnRemovePoint.IsEnabled = isCustom && Curve.CanRemoveSelected;
+        CurveHint.Text = LocalizationService.Translate(Curve.CanAddPoint
+            ? "Double-click the graph to add a point"
+            : "Up to 12 points per fan");
+        UpdateRpmEstimate();
+        UpdateEditor();
     }
 
-    private void SyncSelectedStage()
+    private int? SelectedDuty()
     {
-        if (SelectedStage is not FanStage stage)
-        {
-            RowTemp.IsEnabled = false;
-            RowDuty.IsEnabled = false;
-            RowTemp.Title = "Temp";
-            RowDuty.Title = LocalizationService.Format("{0} Fan Boost", _gpu ? "GPU" : "CPU");
-            UpdateRpmEstimate();
-            return;
-        }
-
-        bool isCustom = CustomOption.IsChecked == true;
-        _loading = true;
-        RowTemp.IsEnabled = isCustom;
-        RowDuty.IsEnabled = isCustom;
-        string fan = _gpu ? "GPU" : "CPU";
-        int visible = Curve.SelectedIndex;
-        int celsius = visible >= 0 && visible < _temperatureLabels.Length
-            ? _temperatureLabels[visible]
-            : WpfFanCurveControl.MinCelsius;
-        RowTemp.Title = $"{fan} Temp";
-        RowDuty.Title = LocalizationService.Format("{0} Fan Boost", _gpu ? "GPU" : "CPU");
-        RowDuty.Minimum = 0;
-        RowDuty.Maximum = 100;
-        var (minTemp, maxTemp) = WpfFanCurveControl.TemperatureBounds(_temperatureLabels, visible);
-        RowTemp.Minimum = minTemp;
-        RowTemp.Maximum = maxTemp;
-        RowTemp.Value = celsius;
-        int duty = stage.DutyPercent(_gpu);
-        RowDuty.Value = duty;
-        UpdateRpmEstimate();
-        _loading = false;
-        UpdateEditor();
+        int index = Curve.SelectedIndex;
+        var points = _profile.Points(_gpu);
+        return index == WpfFanCurveControl.LeadInIndex ? Curve.LeadIn
+            : index >= 0 && index < points.Count ? points[index].DutyPercent : null;
     }
 
     private void SyncCurveBehavior()
@@ -307,45 +242,51 @@ public partial class FanCurveWindow : Window
 
     private void UpdateRpmEstimate()
     {
-        if (!Modes.Contains(_mode) || SelectedStage is not FanStage stage)
+        if (!Modes.Contains(_mode) || SelectedDuty() is not int duty)
         {
             EstimatedRpmReading.Text = "—";
             return;
         }
-        int estimated = EstimateRpm(stage.DutyPercent(_gpu), ConfiguredMaxRpm());
-        EstimatedRpmReading.Text = $"{estimated:N0}";
-    }
-
-    internal static void ApplyGraphDuties(FanStage[] stages, IReadOnlyList<int> stageIndices, int[] values, bool gpu)
-    {
-        for (int i = 0; i < stageIndices.Count && i < values.Length; i++)
-        {
-            var stage = stages[stageIndices[i]];
-            stage.SetDuty(gpu, values[i]);
-            stage.Normalize();
-        }
+        EstimatedRpmReading.Text = $"{EstimateRpm(duty, ConfiguredMaxRpm()):N0}";
     }
 
     private void StageField_Committed(object? sender, EventArgs e)
     {
-        if (_loading || CustomOption.IsChecked != true || SelectedStage is not FanStage stage) return;
-        int visible = Curve.SelectedIndex;
-        int stageIndex = SelectedStageIndex;
-        if (visible < 0 || stageIndex < 0) return;
-
-        if (ReferenceEquals(sender, RowTemp))
+        if (_loading || CustomOption.IsChecked != true) return;
+        var points = _profile.Points(_gpu);
+        int index = Curve.SelectedIndex;
+        if (index == WpfFanCurveControl.LeadInIndex)
         {
-            WpfFanCurveControl.SetTemperature(_temperatureLabels, visible, (int)Math.Round(RowTemp.Value));
-            FanStage.ApplyEntryTemperatures(_profile.Stages, _visibleStageIndices, _temperatureLabels, _gpu);
+            if (!ReferenceEquals(sender, RowDuty)) return;
+            var (min, max) = WpfFanCurveControl.DutyBounds(points, Curve.LeadIn, index);
+            Curve.LeadIn = Math.Clamp((int)Math.Round(RowDuty.Value), min, max);
+            _profile.SetLeadIn(_gpu, Curve.LeadIn);
         }
-        else if (ReferenceEquals(sender, RowDuty))
+        else if (index >= 0 && index < points.Count)
         {
-            WpfFanCurveControl.SetDuty(_dutyValues, visible, (int)Math.Round(RowDuty.Value));
-            ApplyGraphDuties(_profile.Stages, _visibleStageIndices, _dutyValues, _gpu);
+            int celsius = ReferenceEquals(sender, RowTemp) ? (int)Math.Round(RowTemp.Value) : points[index].TemperatureC;
+            int duty = ReferenceEquals(sender, RowDuty) ? (int)Math.Round(RowDuty.Value) : points[index].DutyPercent;
+            WpfFanCurveControl.SetPoint(points, Curve.LeadIn, index, celsius, duty);
         }
-        stage.Normalize();
+        else return;
         SyncCurve();
         SaveDraft();
+    }
+
+    private void RemovePoint_Click(object sender, RoutedEventArgs e)
+    {
+        if (CustomOption.IsChecked != true) return;
+        Curve.RemoveSelected();
+        Curve.Focus();
+    }
+
+    private void CopyCurve_Click(object sender, RoutedEventArgs e)
+    {
+        if (CustomOption.IsChecked != true) return;
+        // Copies the curve shown into the other fan's curve, then switches to it so the result is visible.
+        _profile.CopyCurve(fromGpu: _gpu);
+        SaveDraft();
+        FanTabs.SelectedIndex = _gpu ? 0 : 1;
     }
 
     private async void FanMode_Changed(object sender, RoutedEventArgs e)
@@ -353,7 +294,7 @@ public partial class FanCurveWindow : Window
         if (_loading || _applying) return;
         SaveDraft();
         UpdateEditor();
-        SyncSelectedStage();
+        SyncSelectedPoint();
         if (_profile.ControlMode == FanControlMode.Custom || Vm is not { } vm) return;
 
         byte mode = _mode;
@@ -518,8 +459,7 @@ public partial class FanCurveWindow : Window
                     fanMode.Interpolation = (int)saved.Interpolation;
                     fanMode.HysteresisCelsius = saved.HysteresisCelsius;
                     fanMode.DecreaseDelaySeconds = saved.DecreaseDelaySeconds;
-                    fanMode.Stages = saved.Stages.Select(stage =>
-                        new PreySense.Core.Configuration.FanStageConfig(stage)).ToArray();
+                    fanMode.StoreCurves(saved);
                 }
             });
         });
