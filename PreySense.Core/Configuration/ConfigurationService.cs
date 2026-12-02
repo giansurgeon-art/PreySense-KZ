@@ -133,6 +133,9 @@ namespace PreySense.Core.Configuration
         // File.Replace fail with a sharing violation. Retry briefly (under 1 s in total) before giving up.
         private static readonly int[] CommitRetryDelaysMs = { 50, 100, 200, 400 };
 
+        /// <summary>Waits between commit retries; tests replace it to release a lock deterministically.</summary>
+        internal Action<int> RetryDelay { get; set; } = Thread.Sleep;
+
         private void CommitTempFile(string tempFile)
         {
             for (int attempt = 0; ; attempt++)
@@ -149,7 +152,7 @@ namespace PreySense.Core.Configuration
                     && ex is IOException or UnauthorizedAccessException)
                 {
                     AppLogger.Log($"ConfigurationService.Save: config file busy, retrying ({ex.Message})");
-                    Thread.Sleep(CommitRetryDelaysMs[attempt]);
+                    RetryDelay(CommitRetryDelaysMs[attempt]);
                 }
             }
         }

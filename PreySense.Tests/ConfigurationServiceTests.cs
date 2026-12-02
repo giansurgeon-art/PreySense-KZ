@@ -62,13 +62,14 @@ namespace PreySense.Tests
             var service = new ConfigurationService(_testConfigPath);
             service.Update(cfg => cfg.Overlay.Enabled = false);
 
-            // Simulate a scanner holding the file open (no delete sharing) for a short moment.
+            // Simulate a scanner holding the file open (no delete sharing) until the first retry wait.
             var locker = new FileStream(_testConfigPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var release = System.Threading.Tasks.Task.Delay(120).ContinueWith(_ => locker.Dispose());
+            int retries = 0;
+            service.RetryDelay = _ => { retries++; locker.Dispose(); };
 
             service.Update(cfg => cfg.Overlay.Enabled = true);
-            release.Wait();
 
+            Assert.AreEqual(1, retries);
             Assert.IsTrue(service.GetCurrent().Overlay.Enabled);
             Assert.IsTrue(new ConfigurationService(_testConfigPath).GetCurrent().Overlay.Enabled);
         }
