@@ -57,6 +57,23 @@ namespace PreySense.Tests
         }
 
         [TestMethod]
+        public void Update_WhenConfigFileIsBrieflyLocked_RetriesAndPersists()
+        {
+            var service = new ConfigurationService(_testConfigPath);
+            service.Update(cfg => cfg.Overlay.Enabled = false);
+
+            // Simulate a scanner holding the file open (no delete sharing) for a short moment.
+            var locker = new FileStream(_testConfigPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var release = System.Threading.Tasks.Task.Delay(120).ContinueWith(_ => locker.Dispose());
+
+            service.Update(cfg => cfg.Overlay.Enabled = true);
+            release.Wait();
+
+            Assert.IsTrue(service.GetCurrent().Overlay.Enabled);
+            Assert.IsTrue(new ConfigurationService(_testConfigPath).GetCurrent().Overlay.Enabled);
+        }
+
+        [TestMethod]
         public void LoadOrInitialize_WhenFileDoesNotExist_ReturnsDocumentedDefaults()
         {
             var service = new ConfigurationService(_testConfigPath);

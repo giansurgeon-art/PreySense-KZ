@@ -113,15 +113,7 @@ namespace PreySense.Core.Configuration
                 try
                 {
                     File.WriteAllText(tempFile, json);
-
-                    if (File.Exists(_configFilePath))
-                    {
-                        File.Replace(tempFile, _configFilePath, null);
-                    }
-                    else
-                    {
-                        File.Move(tempFile, _configFilePath);
-                    }
+                    CommitTempFile(tempFile);
 
                     _currentConfig = snapshot;
                     _persistedJson = json;
@@ -133,6 +125,31 @@ namespace PreySense.Core.Configuration
                     {
                         try { File.Delete(tempFile); } catch { }
                     }
+                }
+            }
+        }
+
+        // Antivirus scanners, indexers and editors can hold preysense.json open for a moment, which makes
+        // File.Replace fail with a sharing violation. Retry briefly (under 1 s in total) before giving up.
+        private static readonly int[] CommitRetryDelaysMs = { 50, 100, 200, 400 };
+
+        private void CommitTempFile(string tempFile)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    if (File.Exists(_configFilePath))
+                        File.Replace(tempFile, _configFilePath, null);
+                    else
+                        File.Move(tempFile, _configFilePath);
+                    return;
+                }
+                catch (Exception ex) when (attempt < CommitRetryDelaysMs.Length
+                    && ex is IOException or UnauthorizedAccessException)
+                {
+                    AppLogger.Log($"ConfigurationService.Save: config file busy, retrying ({ex.Message})");
+                    Thread.Sleep(CommitRetryDelaysMs[attempt]);
                 }
             }
         }
