@@ -23,4 +23,12 @@ light_mode              # brightness
 auto_awesome            # effects
 power_settings_new      # quit
 mode_fan                # fans
-battery_charging_full   # battery
+battery_android_frame_bolt      # battery
+battery_android_frame_full      # battery
+battery_android_frame_question  # battery
+battery_android_frame_1         # battery
+battery_android_frame_2         # battery
+battery_android_frame_3         # battery
+battery_android_frame_4         # battery
+battery_android_frame_5         # battery
+battery_android_frame_6         # battery

@@ -52,5 +52,14 @@ public static class Glyphs
     public const string Brightness = "";    // light_mode
     public const string Effects = "";       // auto_awesome
     public const string Power = "";         // power_settings_new
-    public const string Battery = "";       // battery_charging_full
+    // Horizontal outline battery (battery_android_frame_*): the dashboard picks one by charge and AC state.
+    public const string BatteryCharging = "";  // battery_android_frame_bolt
+    public const string BatteryFull = "";      // battery_android_frame_full
+    public const string BatteryUnknown = "";   // battery_android_frame_question
+    public const string BatteryBar1 = "";      // battery_android_frame_1
+    public const string BatteryBar2 = "";      // battery_android_frame_2
+    public const string BatteryBar3 = "";      // battery_android_frame_3
+    public const string BatteryBar4 = "";      // battery_android_frame_4
+    public const string BatteryBar5 = "";      // battery_android_frame_5
+    public const string BatteryBar6 = "";      // battery_android_frame_6
 }

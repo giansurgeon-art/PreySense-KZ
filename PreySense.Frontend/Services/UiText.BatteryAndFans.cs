@@ -8,11 +8,10 @@ internal static partial class UiText
         [
             ("Battery", "电池", "बैटरी", "Batería", "Batterie", "Pil"),
             ("Charging", "正在充电", "चार्ज हो रही है", "Cargando", "En charge", "Şarj oluyor"),
-            ("Discharging", "正在放电", "डिस्चार्ज हो रही है", "Descargando", "En décharge", "Deşarj oluyor"),
+            ("On battery", "使用电池", "बैटरी पर", "Con batería", "Sur batterie", "Pilde"),
             ("Discharging on AC", "交流电源下放电", "AC पर डिस्चार्ज", "Descargando con CA", "Décharge sur secteur", "AC'de deşarj oluyor"),
-            ("Idle", "空闲", "निष्क्रिय", "Inactiva", "Inactive", "Boşta"),
+            ("Plugged in", "已接通电源", "प्लग इन", "Enchufado", "Branché", "Prize takılı"),
             ("Unavailable", "不可用", "अनुपलब्ध", "No disponible", "Indisponible", "Kullanılamıyor"),
-            ("AC", "交流电源", "AC", "CA", "Secteur", "AC"),
             ("Curve Interpolation", "曲线插值", "वक्र इंटरपोलेशन", "Interpolación de curva", "Interpolation de courbe", "Eğri İnterpolasyonu"),
             ("Stepped", "阶梯", "चरणबद्ध", "Escalonada", "Par paliers", "Kademeli"),
             ("Linear", "线性", "रेखीय", "Lineal", "Linéaire", "Doğrusal"),

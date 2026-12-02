@@ -6,6 +6,8 @@
   <Double x:Key="FontSizeControl" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">11</Double>
   <!-- Aliases kept so existing DynamicResource keys stay valid. -->
   <Double x:Key="FontSizeTile" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">12</Double>
+  <!-- Secondary captions under or beside a value (battery state). -->
+  <Double x:Key="FontSizeCaption" xmlns="clr-namespace:System;assembly=System.Private.CoreLib">11</Double>
   <Style x:Key="BodyTextStyle" TargetType="{x:Type TextBlock}">
     <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
     <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
@@ -32,6 +34,11 @@
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <!-- Live readings: tabular digits so values don't jitter as they update. -->
+  <Style x:Key="TelemetryValueTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource OriginalStatusTextStyle}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
   </Style>
   <Style x:Key="SettingLabelStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BodyTextStyle}">
     <Setter Property="FontWeight" Value="SemiBold" />

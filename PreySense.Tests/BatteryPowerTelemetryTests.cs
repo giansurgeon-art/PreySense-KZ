@@ -1,3 +1,5 @@
+using PreySense.Frontend.Services;
+using PreySense.Frontend.Controls;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -205,11 +207,16 @@ public class BatteryPowerTelemetryTests
             Assert.AreEqual("−14.3 W", vm.BatteryPowerText);
             Assert.AreEqual(BatteryPowerState.DischargingOnAc, vm.BatteryPowerState);
             Assert.IsFalse(string.IsNullOrWhiteSpace(vm.BatteryStateText));
-            Assert.Contains("85%", vm.BatteryStatusSummaryText);
+            Assert.AreEqual("85%", vm.BatteryPercentText);
+            Assert.AreEqual(85d, vm.BatteryPercentValue);
+            Assert.AreEqual(Glyphs.BatteryCharging, vm.BatteryGlyph);
 
             vm.SetMainWindowTelemetryVisible(false);
             Assert.AreEqual("—", vm.BatteryPowerText);
             Assert.AreEqual("—", vm.BatteryStateText);
+            Assert.AreEqual("—", vm.BatteryPercentText);
+            Assert.AreEqual(0d, vm.BatteryPercentValue);
+            Assert.AreEqual(Glyphs.BatteryUnknown, vm.BatteryGlyph);
             Assert.AreEqual(BatteryPowerState.Unavailable, vm.BatteryPowerState);
         }
         finally
@@ -217,6 +224,40 @@ public class BatteryPowerTelemetryTests
             vm.SetMainWindowTelemetryVisible(false);
             TelemetryCoordinator.Reset();
         }
+    }
+
+    [TestMethod]
+    [DataRow(100f, false, "full")]
+    [DataRow(95f, false, "full")]
+    [DataRow(94f, false, "6")]
+    [DataRow(50f, false, "3")]
+    [DataRow(1f, false, "1")]
+    [DataRow(0f, false, "1")]
+    [DataRow(40f, true, "bolt")]
+    public void BatteryGlyph_FollowsChargeAndAc(float percent, bool onAc, string expected)
+    {
+        var state = onAc ? BatteryPowerState.Charging : BatteryPowerState.Discharging;
+        var display = MainViewModel.FormatBatteryTelemetry(
+            new BatteryPowerReading(onAc ? 20 : -20, onAc ? 20000 : -20000, onAc, percent, state, HasBattery: true));
+        string glyph = expected switch
+        {
+            "full" => Glyphs.BatteryFull, "bolt" => Glyphs.BatteryCharging,
+            "1" => Glyphs.BatteryBar1, "3" => Glyphs.BatteryBar3, _ => Glyphs.BatteryBar6
+        };
+        Assert.AreEqual(glyph, display.Glyph);
+        Assert.AreEqual($"{(int)percent}%", display.PercentText);
+    }
+
+    [TestMethod]
+    public void BatteryDisplay_IdleOnAcReadsPluggedIn_AndMissingReadingIsUnknown()
+    {
+        var idle = MainViewModel.FormatBatteryTelemetry(
+            new BatteryPowerReading(0, 0, true, 80f, BatteryPowerState.Idle, HasBattery: true));
+        Assert.AreEqual(LocalizationService.Translate("Plugged in"), idle.StateText);
+
+        var missing = MainViewModel.FormatBatteryTelemetry(null);
+        Assert.AreEqual(Glyphs.BatteryUnknown, missing.Glyph);
+        Assert.AreEqual("—", missing.PercentText);
     }
 
     private sealed class CountingTelemetrySources : ITelemetrySources

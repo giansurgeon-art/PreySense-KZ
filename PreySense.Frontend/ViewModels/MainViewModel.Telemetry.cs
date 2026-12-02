@@ -2,6 +2,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PreySense.Battery;
 using PreySense.Core.Services;
+using PreySense.Frontend.Controls;
 using PreySense.Frontend.Services;
 
 namespace PreySense.Frontend.ViewModels;
@@ -15,7 +16,9 @@ public partial class MainViewModel
     [ObservableProperty] private string _activeGpuDisplayMode = "—";
     [ObservableProperty] private string _batteryPowerText = "—";
     [ObservableProperty] private string _batteryStateText = "—";
-    [ObservableProperty] private string _batteryStatusSummaryText = "—";
+    [ObservableProperty] private string _batteryPercentText = "—";
+    [ObservableProperty] private double _batteryPercentValue;
+    [ObservableProperty] private string _batteryGlyph = Glyphs.BatteryUnknown;
     [ObservableProperty] private BatteryPowerState _batteryPowerState = BatteryPowerState.Unavailable;
     private volatile bool _mainWindowTelemetryVisible;
     private int _mainWindowTelemetryRevision;
@@ -34,7 +37,9 @@ public partial class MainViewModel
         if (visible) TriggerDisplayStateRefresh();
         // Reopening waits for a new shared sample rather than displaying stale readings.
         CpuTemperatureText = GpuTemperatureText = CpuFanText = GpuFanText = ActiveGpuDisplayMode =
-            BatteryPowerText = BatteryStateText = BatteryStatusSummaryText = "—";
+            BatteryPowerText = BatteryStateText = BatteryPercentText = "—";
+        BatteryPercentValue = 0;
+        BatteryGlyph = Glyphs.BatteryUnknown;
         BatteryPowerState = BatteryPowerState.Unavailable;
     }
 
@@ -67,40 +72,47 @@ public partial class MainViewModel
         var battery = FormatBatteryTelemetry(snapshot.IsValid ? snapshot.BatteryPower : null);
         BatteryPowerText = battery.PowerText;
         BatteryStateText = battery.StateText;
-        BatteryStatusSummaryText = battery.SummaryText;
+        BatteryPercentText = battery.PercentText;
+        BatteryPercentValue = battery.PercentValue;
+        BatteryGlyph = battery.Glyph;
         BatteryPowerState = battery.State;
     }
 
-    internal static (string PowerText, string StateText, string SummaryText, BatteryPowerState State) FormatBatteryTelemetry(BatteryPowerReading? reading)
+    internal readonly record struct BatteryDisplay(
+        string PowerText, string StateText, string PercentText, double PercentValue, string Glyph, BatteryPowerState State);
+
+    internal static BatteryDisplay FormatBatteryTelemetry(BatteryPowerReading? reading)
     {
         if (reading is not { } bp)
-            return ("—", LocalizationService.Translate("Unavailable"), "—", BatteryPowerState.Unavailable);
+            return new("—", LocalizationService.Translate("Unavailable"), "—", 0, Glyphs.BatteryUnknown, BatteryPowerState.Unavailable);
 
-        string powerText = bp.FormattedWatts;
         string stateText = bp.State switch
         {
             BatteryPowerState.Charging => LocalizationService.Translate("Charging"),
-            BatteryPowerState.Discharging => LocalizationService.Translate("Discharging"),
+            BatteryPowerState.Discharging => LocalizationService.Translate("On battery"),
             BatteryPowerState.DischargingOnAc => LocalizationService.Translate("Discharging on AC"),
-            BatteryPowerState.Idle => LocalizationService.Translate("Idle"),
+            // On AC and neither charging nor draining: full, or paused by the charge limit.
+            BatteryPowerState.Idle => LocalizationService.Translate("Plugged in"),
             _ => LocalizationService.Translate("Unavailable")
         };
 
-        string summaryText;
-        if (bp.BatteryPercent is float pct && !float.IsNaN(pct))
-        {
-            string pctText = $"{Math.Clamp((int)Math.Round(pct), 0, 100)}%";
-            summaryText = bp.IsAcConnected ? $"{pctText}  •  {LocalizationService.Translate("AC")}" : pctText;
-        }
-        else if (bp.IsAcConnected)
-        {
-            summaryText = LocalizationService.Translate("AC");
-        }
-        else
-        {
-            summaryText = "—";
-        }
-
-        return (powerText, stateText, summaryText, bp.State);
+        int? percent = bp.BatteryPercent is float pct && !float.IsNaN(pct)
+            ? Math.Clamp((int)Math.Round(pct), 0, 100) : null;
+        string glyph = bp.State == BatteryPowerState.Unavailable ? Glyphs.BatteryUnknown
+            : bp.IsAcConnected ? Glyphs.BatteryCharging
+            : BatteryLevelGlyph(percent);
+        return new(bp.FormattedWatts, stateText, percent is int p ? $"{p}%" : "—", percent ?? 0, glyph, bp.State);
     }
+
+    // Outline battery whose bars follow the charge: full from 95%, otherwise 1–6 bars.
+    private static string BatteryLevelGlyph(int? percent) => percent switch
+    {
+        null => Glyphs.BatteryUnknown,
+        >= 95 => Glyphs.BatteryFull,
+        _ => Math.Clamp((int)Math.Ceiling(percent.Value * 6 / 100.0), 1, 6) switch
+        {
+            1 => Glyphs.BatteryBar1, 2 => Glyphs.BatteryBar2, 3 => Glyphs.BatteryBar3,
+            4 => Glyphs.BatteryBar4, 5 => Glyphs.BatteryBar5, _ => Glyphs.BatteryBar6
+        }
+    };
 }
