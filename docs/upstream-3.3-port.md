@@ -109,7 +109,7 @@ rendered because its constructor creates the tray icon.
 
 ## Release
 
-- [ ] 3.2.0: version bump, notes, tag, workflow green
+- [x] 3.2.0: version bump, notes, tag (phases 1-4; phase 5 stays optional)
 
 ## Backlog
 
