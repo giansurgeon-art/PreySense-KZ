@@ -55,6 +55,12 @@ public sealed class WpfFanCurveControl : FrameworkElement
     public Brush Surface { get => (Brush)GetValue(SurfaceProperty); set => SetValue(SurfaceProperty, value); }
     public Brush BubbleBrush { get => (Brush)GetValue(BubbleBrushProperty); set => SetValue(BubbleBrushProperty, value); }
 
+    /// <summary>Optional RPM estimate for a request, shown in the value bubble (null hides it).</summary>
+    public Func<int, int?>? RpmForPercent { get; set; }
+
+    private string RpmSuffix(int percent) =>
+        RpmForPercent?.Invoke(percent) is int rpm ? $" · ≈{rpm:N0} RPM" : "";
+
     private List<FanCurvePoint> _points = new();
     /// <summary>The fan's points (sorted by °C); edited in place.</summary>
     public List<FanCurvePoint> Points
@@ -291,9 +297,10 @@ public sealed class WpfFanCurveControl : FrameworkElement
         // Value bubble on the point being dragged or hovered (or the selected one while focused).
         int bubble = _dragging ? _selectedIndex : _hoverIndex != -1 ? _hoverIndex
             : IsKeyboardFocused ? _selectedIndex : -1;
-        if (bubble == LeadInIndex) Bubble(dc, PointAt(LeadInIndex), $"< {FirstCelsius()}° · {LeadIn}%");
+        if (bubble == LeadInIndex) Bubble(dc, PointAt(LeadInIndex), $"< {FirstCelsius()}° · {LeadIn}%{RpmSuffix(LeadIn)}");
         else if (bubble >= 0 && bubble < _points.Count)
-            Bubble(dc, PointAt(bubble), $"{_points[bubble].TemperatureC}° · {_points[bubble].DutyPercent}%");
+            Bubble(dc, PointAt(bubble),
+                $"{_points[bubble].TemperatureC}° · {_points[bubble].DutyPercent}%{RpmSuffix(_points[bubble].DutyPercent)}");
     }
 
     private int FirstCelsius() => _points.Count > 0 ? _points[0].TemperatureC : MinCelsius;

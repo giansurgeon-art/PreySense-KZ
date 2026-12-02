@@ -63,6 +63,7 @@ public partial class FanCurveWindow : Window
                 _subscribedVm = null;
             }
         };
+        Curve.RpmForPercent = percent => FanRpmCalibration.ForThisMachine?.Estimate(_mode, _gpu, percent);
         Curve.Edited += (_, _) => OnCurveEdited();
         Curve.SelectionChanged += (_, _) => SyncSelectedPoint();
         UpdateEditor();
@@ -237,6 +238,14 @@ public partial class FanCurveWindow : Window
     private int ConfiguredMaxRpm() =>
         _gpu ? (Vm?.FanGpuMaxRpm ?? _profile.GpuMaxRpm) : (Vm?.FanCpuMaxRpm ?? _profile.CpuMaxRpm);
 
+    /// <summary>
+    /// RPM shown next to a request: the measured per-mode calibration on a known laptop (the firmware maps the
+    /// same % differently per operating mode), otherwise a plain fraction of the configured maximum.
+    /// </summary>
+    private int EstimateRpmForEditor(int dutyPercent) =>
+        FanRpmCalibration.ForThisMachine?.Estimate(_mode, _gpu, dutyPercent)
+        ?? EstimateRpm(dutyPercent, ConfiguredMaxRpm());
+
     internal static int EstimateRpm(int dutyPercent, int maxRpm) =>
         (int)Math.Round(Math.Clamp(dutyPercent, 0, 100) / 100.0 * Math.Max(0, maxRpm));
 
@@ -247,7 +256,7 @@ public partial class FanCurveWindow : Window
             EstimatedRpmReading.Text = "—";
             return;
         }
-        EstimatedRpmReading.Text = $"{EstimateRpm(duty, ConfiguredMaxRpm()):N0}";
+        EstimatedRpmReading.Text = $"{EstimateRpmForEditor(duty):N0}";
     }
 
     private void StageField_Committed(object? sender, EventArgs e)
@@ -342,7 +351,7 @@ public partial class FanCurveWindow : Window
             ManualSliderPercentText.Text = $"{duty}%";
         if (ManualEstimatedRpmReading != null)
         {
-            int estimated = EstimateRpm(duty, ConfiguredMaxRpm());
+            int estimated = EstimateRpmForEditor(duty);
             ManualEstimatedRpmReading.Text = $"{estimated:N0}";
         }
     }

@@ -60,7 +60,10 @@ internal static class EcResearchCommand
         // Identity + a static dump first (read-only).
         File.WriteAllBytes(Path.Combine(outDir, "window-initial.bin"), ReadWindow(memory));
 
-        var steps = new List<Step>
+        // Plan "modes": the Custom 0/50/100 % response under every operating mode (RPM calibration).
+        // Each mode starts from the value that needs the least slowing down, since speeds drop slowly.
+        bool modesPlan = args.Length > 2 && args[2].Equals("modes", StringComparison.OrdinalIgnoreCase);
+        var steps = modesPlan ? ModeCalibrationSteps() : new List<Step>
         {
             new("auto", 20, 0, 0, 0),
             new("max", 25, 1, 0, 0),
@@ -137,6 +140,23 @@ internal static class EcResearchCommand
             Log(aborted ? "Finished early." : "Finished.");
         }
         return aborted ? 4 : 0;
+    }
+
+    private static List<Step> ModeCalibrationSteps()
+    {
+        var steps = new List<Step>();
+        (string Name, byte Code)[] modes = [("eco", 0x06), ("quiet", 0x00), ("balanced", 0x01), ("performance", 0x04), ("turbo", 0x05)];
+        bool ascending = true;
+        foreach (var (name, code) in modes)
+        {
+            int[] order = ascending ? [0, 50, 100] : [100, 50, 0];
+            for (int k = 0; k < order.Length; k++)
+                steps.Add(new Step($"{name}-{order[k]}", order[k] == 0 && !ascending ? 30 : 20, 2, order[k], order[k],
+                    k == 0 ? code : null));
+            ascending = !ascending;
+        }
+        steps.Add(new Step("auto-final", 10, 0, 0, 0));
+        return steps;
     }
 
     private static byte[] ReadWindow(IPhysicalMemoryByteAccess memory)

@@ -56,11 +56,30 @@ The firmware converts the % request to a speed internally.
 - Each fan follows its own request (CPU 100 / GPU 0 holds the GPU at its floor).
 - Speeds ramp over several seconds; a step down from Max still read ~5300 RPM 20 s later in Auto.
 
+## Response per operating mode
+
+Second run (same day, idle on AC), Custom 0 / 50 / 100 % under every operating mode, settled RPM (CPU / GPU):
+
+| Mode | 0 % | 50 % | 100 % |
+| --- | --- | --- | --- |
+| Eco (0x06) | 0 / 0 | 3172 / 3024 | 6341 / 6056 |
+| Quiet (0x00) | 0 / 0 | 3242 / 3136 | 6341 / 6056 |
+| Balanced (0x01) | 1755 / 1810 | 4022 / 3892 | 6323 / 6073 |
+| Performance (0x04) | 1998 / 2000 | 4216 / 4065 | 6323 / 6073 |
+| Turbo (0x05) | 0 / 0 | 4126 / 4030 | 6323 / 6073 |
+
+- In Eco, Quiet and Turbo a 0 % request lets the firmware stop the fans at idle temperatures; Balanced and
+  Performance keep a ~1750-2000 RPM floor. 100 % is the same top speed in every mode (≈ Max).
+- `FANM` (0x554) reads 4 = Eco, 3 = Quiet, 2 = Balanced, 1 = Performance, 0 = Turbo.
+- `PreySense.Mode.FanRpmCalibration` stores these points (linear between 0, 50 and 100 %; the 25/75 % points of
+  the first run fall on those lines) and the fan editor uses them for its RPM estimate on this model only.
+
 ## Consequences for PreySense
 
-- Real RPM targets are achievable without EC writes: read `CPUF`/`GPUF` (fast, ~1 ms, exact) and adjust the
-  WMI Custom % in a closed loop. Range in Performance ≈ 2000-6300 RPM (CPU) / 1960-6090 (GPU); below the floor
-  only Auto can stop the fans.
-- A static %→RPM conversion is not valid across operating modes; a closed loop absorbs the mode dependence.
+- RPM targets would be achievable without EC writes (read `CPUF`/`GPUF`, adjust the WMI Custom % in a closed
+  loop), but they gain little: the range is the same as the % curves (Eco/Quiet/Turbo 0-6340, Balanced/Performance
+  ~1750-6320 RPM), curves are already per mode, and a loop needs many more WMI calls (each an SMI). Decided
+  against; the editor shows calibrated RPM estimates instead.
+- One %→RPM conversion does not hold across operating modes, hence the per-mode calibration points.
 - Upstream's absolute EC fan tables (PHN16S-71 EC 1.08) have no visible equivalent here; finding one would need
   the EC firmware itself, which is out of scope.
