@@ -173,9 +173,9 @@ public static class Motion
             transform = new TranslateTransform();
             indicator.RenderTransform = transform;
         }
-        double next = GetSegmentIndex(indicator) > 0
-            ? indicator.ActualWidth + indicator.Margin.Left + indicator.Margin.Right
-            : 0;
+        // Equal-width segments: segment N sits N indicator slots (width + margins) to the right.
+        double next = Math.Max(0, GetSegmentIndex(indicator))
+            * (indicator.ActualWidth + indicator.Margin.Left + indicator.Margin.Right);
         double previous = transform.X;
         TransitionTransform(transform, TranslateTransform.XProperty, previous, next, animate && IsAllowed(indicator));
     }
