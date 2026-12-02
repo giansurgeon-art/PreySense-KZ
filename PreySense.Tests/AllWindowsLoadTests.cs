@@ -79,6 +79,8 @@ public class AllWindowsLoadTests
             start.Environment[ChildFlag] = "1";
             if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 } renderDir)
                 start.Environment[RenderDirFlag] = renderDir;
+            if (Environment.GetEnvironmentVariable("PREYSENSE_RENDER_FONT") is { Length: > 0 } renderFont)
+                start.Environment["PREYSENSE_RENDER_FONT"] = renderFont;
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();
             var error = process.StandardError.ReadToEndAsync();
@@ -102,6 +104,17 @@ public class AllWindowsLoadTests
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
                     PreySense.Frontend.Services.Motion.DisabledForSnapshots = true;
+                // Optional font trial: PREYSENSE_RENDER_FONT="<folder with .ttf files>|<family name>".
+                if (Environment.GetEnvironmentVariable("PREYSENSE_RENDER_FONT") is { Length: > 0 } fontSpec)
+                {
+                    var parts = fontSpec.Split('|');
+                    var family = parts[0] == "system"
+                        ? new System.Windows.Media.FontFamily(parts[1])
+                        : new System.Windows.Media.FontFamily(
+                            new Uri(Path.TrimEndingDirectorySeparator(Path.GetFullPath(parts[0])) + Path.DirectorySeparatorChar), "./#" + parts[1]);
+                    foreach (var dictionary in app.Resources.MergedDictionaries)
+                        if (dictionary.Contains("AppFontFamily")) dictionary["AppFontFamily"] = family;
+                }
                 if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
                     PreySense.Frontend.Services.ThemeManager.Apply(PreySense.Core.Configuration.ApplicationTheme.Dark, persist: false);
                 // Mock hardware so bound windows lay out with realistic content.

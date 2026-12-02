@@ -113,9 +113,9 @@
                                 <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Controls}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Backlight Timeout" Style="{StaticResource OriginalSectionTitleStyle}"/>
                             </StackPanel>
-                            <TextBlock HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}">
+                            <TextBlock HorizontalAlignment="Right">
                                 <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SettingValueStyle}">
                                         <Setter Property="Text" Value="{Binding Value, ElementName=SliderKbdTimeout, StringFormat='{}{0:0}s'}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Value, ElementName=SliderKbdTimeout}" Value="0">
@@ -144,7 +144,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Text="Lighting Mode" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="Lighting Mode" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
 
                             <ComboBox Grid.Column="1" x:Name="ComboLightingMode" SelectedIndex="0" Width="210" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeControl}"
                                       SelectionChanged="ComboLightingMode_SelectionChanged">
@@ -171,7 +171,7 @@
                                 <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Brightness}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Brightness" Style="{StaticResource OriginalSectionTitleStyle}"/>
                             </StackPanel>
-                            <TextBlock Text="{Binding Value, ElementName=SliderRgbBrightness, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <TextBlock Text="{Binding Value, ElementName=SliderRgbBrightness, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right" Style="{DynamicResource SettingValueStyle}"/>
                         </Grid>
                         <Slider x:Name="SliderRgbBrightness" Minimum="0" Maximum="100" Value="{Binding RgbBrightness, Mode=TwoWay, Delay=150}"
                                 SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True"
@@ -206,7 +206,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Text="Preset Themes" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Preset Themes" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
 
                                 <ComboBox Grid.Column="1" x:Name="ComboPresetStatic" SelectedIndex="0" Width="210" Height="28" MaxDropDownHeight="360"
                                           HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeControl}"
@@ -246,12 +246,12 @@
                                                             ColorChanged="ColorWheel_ColorChanged"/>
 
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,10,0,0">
-                                    <TextBlock Text="Color:" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Color:" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Border Width="22" Height="22" CornerRadius="3" BorderBrush="{DynamicResource BorderMainBrush}" BorderThickness="1"
                                             Background="{Binding DraftHex, ElementName=ColorWheel, FallbackValue='#00AEC7'}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBox x:Name="TextHexColorInput" Text="{Binding SelectedHexColor, UpdateSourceTrigger=LostFocus}" Width="80" Height="26"
                                              Style="{StaticResource HexTextBoxStyle}"
-                                             FontFamily="Consolas, Segoe UI" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                             FontFamily="{StaticResource MonoFontFamily}" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"
                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                              TextChanged="TextHexColorInput_TextChanged"/>
                                 </StackPanel>
@@ -268,7 +268,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Text="Effect" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Effect" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
 
                                 <ComboBox Grid.Column="1" x:Name="ComboDynamicSelect" Width="210" Height="28" MaxDropDownHeight="360"
                                           HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeControl}"
@@ -286,7 +286,7 @@
                             <Grid Margin="{StaticResource StandardRowMargin}"
                                   Visibility="{Binding HasKeyboardLightingDirection, Converter={StaticResource BoolToVis}}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Direction" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Direction" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
                                 <ComboBox Grid.Column="1" Width="210" Height="28" ItemsSource="{Binding KeyboardLightingDirections}"
                                           SelectedValuePath="Value" SelectedValue="{Binding KeyboardLightingDirection}">
                                     <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name, Converter={StaticResource TranslateConverter}}"/></DataTemplate></ComboBox.ItemTemplate>
@@ -302,9 +302,9 @@
                                 <Grid Grid.Row="0" Margin="0,8,0,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Effects}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Animation Speed" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Animation Speed" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <TextBlock Text="{Binding Value, ElementName=SliderKbdAnimSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Value, ElementName=SliderKbdAnimSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" Style="{DynamicResource SettingValueStyle}"/>
                                 </Grid>
                                 <Slider x:Name="SliderKbdAnimSpeed" Grid.Row="1" Minimum="1" Maximum="10" Value="{Binding KeyboardAnimationSpeedLevel, Mode=TwoWay, Delay=150}"
                                         SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Margin="{StaticResource SliderTrackMargin}"/>
@@ -321,7 +321,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Text="Effect" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Effect" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
 
                                 <ComboBox Grid.Column="1" x:Name="ComboSoftwareSelect" Width="210" Height="28" MaxDropDownHeight="360"
                                           HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeControl}"
@@ -352,9 +352,9 @@
                                 <Grid Grid.Row="0" Margin="0,8,0,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Effects}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Animation Speed" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Animation Speed" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <TextBlock Text="{Binding Value, ElementName=SliderRgbSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Value, ElementName=SliderRgbSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" Style="{DynamicResource SettingValueStyle}"/>
                                 </Grid>
                                 <Slider x:Name="SliderRgbSpeed" Grid.Row="1" Minimum="0" Maximum="100" Value="{Binding RgbSpeed, Mode=TwoWay, Delay=150}"
                                         SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Margin="{StaticResource SliderTrackMargin}"/>
@@ -389,7 +389,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Text="Lighting Mode" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="Lighting Mode" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
 
                             <ComboBox Grid.Column="1" x:Name="ComboCoverMode" Width="210" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeControl}"
                                       SelectionChanged="ComboCoverMode_SelectionChanged">
@@ -419,7 +419,7 @@
                                     <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Brightness}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Brightness" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                 </StackPanel>
-                                <TextBlock Text="{Binding Value, ElementName=SliderCoverBrightness, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding Value, ElementName=SliderCoverBrightness, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right" Style="{DynamicResource SettingValueStyle}"/>
                             </Grid>
                             <Slider x:Name="SliderCoverBrightness" Minimum="0" Maximum="100" Value="{Binding CoverBrightness, Mode=TwoWay, Delay=150}"
                                     SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True"
@@ -463,7 +463,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Text="Preset Themes" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Preset Themes" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
 
                                 <ComboBox Grid.Column="1" x:Name="ComboCoverPresets" Width="210" Height="28" MaxDropDownHeight="360"
                                           HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeControl}"
@@ -494,12 +494,12 @@
                                                             ColorChanged="CoverColorWheel_ColorChanged"/>
 
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,10,0,0">
-                                    <TextBlock Text="Color:" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Color:" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Border Width="22" Height="22" CornerRadius="3" BorderBrush="{DynamicResource BorderMainBrush}" BorderThickness="1"
                                             Background="{Binding DraftHex, ElementName=CoverColorWheel, FallbackValue='#00AEC7'}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBox x:Name="TextCoverHexColorInput" Text="{Binding CoverHexColor, UpdateSourceTrigger=LostFocus}" Width="80" Height="26"
                                              Style="{StaticResource HexTextBoxStyle}"
-                                             FontFamily="Consolas, Segoe UI" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                             FontFamily="{StaticResource MonoFontFamily}" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"
                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                              TextChanged="TextCoverHexColorInput_TextChanged"/>
                                 </StackPanel>
@@ -515,7 +515,7 @@
                                     <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Effects}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Animation Speed" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                 </StackPanel>
-                                <TextBlock Text="{Binding Value, ElementName=SliderLogoAnimSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding Value, ElementName=SliderLogoAnimSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" Style="{DynamicResource SettingValueStyle}"/>
                             </Grid>
                             <Grid Margin="0,0,0,2">
                                 <Slider x:Name="SliderLogoAnimSpeed" Minimum="1" Maximum="5" Value="{Binding LogoAnimationSpeedLevel, Mode=TwoWay, Delay=150}"
@@ -549,7 +549,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Effect" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="Effect" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
                             <ComboBox Grid.Column="1" ItemsSource="{Binding LightingDeviceModes}" SelectedItem="{Binding SelectedLightingDeviceMode}"
                                       DisplayMemberPath="Name" MinWidth="210" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center"
                                       FontSize="{DynamicResource FontSizeControl}"/>
@@ -574,7 +574,7 @@
                                     <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Brightness}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Brightness" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                 </StackPanel>
-                                <TextBlock Text="{Binding Value, ElementName=SliderDeviceBrightness, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding Value, ElementName=SliderDeviceBrightness, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right" Style="{DynamicResource SettingValueStyle}"/>
                             </Grid>
                             <Slider x:Name="SliderDeviceBrightness" Minimum="0" Maximum="100"
                                     SmallChange="{Binding DeviceLightingBrightnessStep}"
@@ -603,7 +603,7 @@
                                     <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Effects}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Animation Speed" Style="{StaticResource OriginalSectionTitleStyle}"/>
                                 </StackPanel>
-                                <TextBlock Text="{Binding Value, ElementName=SliderDeviceSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding Value, ElementName=SliderDeviceSpeed, StringFormat='{}{0:0}'}" HorizontalAlignment="Right" Style="{DynamicResource SettingValueStyle}"/>
                             </Grid>
                             <Slider x:Name="SliderDeviceSpeed" Minimum="{Binding DeviceLightingSpeedMinimum}" Maximum="{Binding DeviceLightingSpeedMaximum}"
                                     SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
@@ -622,7 +622,7 @@
                         <StackPanel>
                             <Grid Margin="0,0,0,8" Visibility="{Binding HasDeviceLightingDirection, Converter={StaticResource BoolToVis}}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Direction" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Direction" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center"/>
                                 <ComboBox Grid.Column="1" Width="210" Height="28" ItemsSource="{Binding DeviceLightingDirections}"
                                           SelectedValuePath="Value" SelectedValue="{Binding DeviceLightingDirection}">
                                     <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name, Converter={StaticResource TranslateConverter}}"/></DataTemplate></ComboBox.ItemTemplate>
@@ -643,12 +643,12 @@
                                     SelectedColor="{Binding DeviceLightingColorHex, Converter={StaticResource DeviceHexColorConverter}, Mode=TwoWay}"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
                                             Visibility="{Binding ShowDeviceColorWheel, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="Color:" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Color:" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Border Width="22" Height="22" CornerRadius="3" BorderBrush="{DynamicResource BorderMainBrush}" BorderThickness="1"
                                             Background="{Binding DraftHex, ElementName=DeviceColorWheel, FallbackValue='#00AEC7'}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBox x:Name="TextDeviceHexColorInput" Text="{Binding DeviceLightingColorHex, UpdateSourceTrigger=LostFocus}" Width="80" Height="26"
                                              Style="{StaticResource HexTextBoxStyle}" MaxLength="7"
-                                             FontFamily="Consolas, Segoe UI" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold"
+                                             FontFamily="{StaticResource MonoFontFamily}" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold"
                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>

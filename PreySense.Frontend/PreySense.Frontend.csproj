@@ -15,6 +15,9 @@
     <Resource Include="tray.png" />
     <EmbeddedResource Include="tray.png" LogicalName="PreySense.TrayIcon.png" />
     <Resource Include="Fonts\PreySenseSymbols.ttf" />
+    <!-- UI text (PreySense Sans, from Google Sans) and numbers/metrics (PreySense Mono, from OpenMono Nerd); tools/fonts/build_fonts.py -->
+    <Resource Include="Fonts\PreySenseSans-*.ttf" />
+    <Resource Include="Fonts\PreySenseMono-*.ttf" />
   </ItemGroup>
 
   <PropertyGroup>

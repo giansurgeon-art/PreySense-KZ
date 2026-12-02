@@ -14,6 +14,7 @@
             <TextBlock Grid.Column="1">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
+                        <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
                         <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
                         <Setter Property="FontWeight" Value="SemiBold" />
                         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />

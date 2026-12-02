@@ -58,16 +58,16 @@
                     <UniformGrid Columns="2" Margin="{StaticResource StandardSectionMargin}">
                         <StackPanel HorizontalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                <TextBlock x:Name="CpuTemperatureReading" Text="—" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="CpuTemperatureReading" Text="—" Style="{StaticResource TelemetryValueTextStyle}"/>
                                 <TextBlock Text="  •  " Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock x:Name="CpuFanReading" Text="—" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="CpuFanReading" Text="—" Style="{StaticResource TelemetryValueTextStyle}"/>
                             </StackPanel>
                         </StackPanel>
                         <StackPanel HorizontalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                <TextBlock x:Name="GpuTemperatureReading" Text="—" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="GpuTemperatureReading" Text="—" Style="{StaticResource TelemetryValueTextStyle}"/>
                                 <TextBlock Text="  •  " Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock x:Name="GpuFanReading" Text="—" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="GpuFanReading" Text="—" Style="{StaticResource TelemetryValueTextStyle}"/>
                             </StackPanel>
                         </StackPanel>
                     </UniformGrid>

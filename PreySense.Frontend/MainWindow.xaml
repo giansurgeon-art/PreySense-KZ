@@ -29,9 +29,9 @@
               <StackPanel Grid.Column="1" Orientation="Horizontal"
                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                 <TextBlock Style="{StaticResource OriginalStatusTextStyle}"><Run Text="CPU"/><Run Text=": "/></TextBlock>
-                <TextBlock Text="{Binding CpuTemperatureText, Mode=OneWay}" Style="{StaticResource OriginalStatusTextStyle}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding CpuTemperatureText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
                 <TextBlock Text="  •  " Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding CpuFanText, Mode=OneWay}" Style="{StaticResource OriginalStatusTextStyle}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding CpuFanText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
               </StackPanel>
             </Grid>
             <UniformGrid Columns="5" Rows="1" Margin="0,2,0,2">
@@ -132,9 +132,9 @@
               <StackPanel Grid.Column="1" Orientation="Horizontal"
                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
                 <TextBlock Style="{StaticResource OriginalStatusTextStyle}"><Run Text="GPU"/><Run Text=": "/></TextBlock>
-                <TextBlock Text="{Binding GpuTemperatureText, Mode=OneWay}" Style="{StaticResource OriginalStatusTextStyle}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding GpuTemperatureText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
                 <TextBlock Text="  •  " Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding GpuFanText, Mode=OneWay}" Style="{StaticResource OriginalStatusTextStyle}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding GpuFanText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
               </StackPanel>
             </Grid>
             <UniformGrid Columns="{Binding GpuModeTileColumns}" Rows="1" Margin="0,2,0,2">

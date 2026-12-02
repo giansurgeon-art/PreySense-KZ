@@ -335,7 +335,7 @@ public sealed class WpfFanCurveControl : FrameworkElement
 
     private FormattedText Format(string text, Brush brush, double size, bool bold = false)
     {
-        _typeface ??= new Typeface((FontFamily?)TryFindResource("AppFontFamily") ?? new FontFamily("Segoe UI"),
+        _typeface ??= new Typeface((FontFamily?)TryFindResource("MonoFontFamily") ?? new FontFamily("Consolas"),
             FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         var face = bold ? new Typeface(_typeface.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal) : _typeface;
         return new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, size, brush,

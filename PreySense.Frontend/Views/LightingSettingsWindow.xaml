@@ -28,12 +28,12 @@
                                         DraftColorChanged="ModeColorWheel_DraftColorChanged"
                                         SelectedColor="{Binding SelectedKeyboardModeColor.ColorHex, Converter={StaticResource DeviceHexColorConverter}, Mode=TwoWay}"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="Color:" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Color:" Style="{DynamicResource SettingLabelStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                         <Border Width="22" Height="22" CornerRadius="3" BorderBrush="{DynamicResource BorderMainBrush}" BorderThickness="1"
                                                 Background="{Binding DraftHex, ElementName=ModeColorWheel, FallbackValue='#00AEC7'}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                         <TextBox x:Name="TextModeHexColor" Text="{Binding SelectedKeyboardModeColor.ColorHex, UpdateSourceTrigger=LostFocus}" Width="80" Height="26"
                                                  Style="{StaticResource HexTextBoxStyle}" MaxLength="7"
-                                                 FontFamily="Consolas, Segoe UI" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold"
+                                                 FontFamily="{StaticResource MonoFontFamily}" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold"
                                                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                                  IsEnabled="{Binding HasSelectedKeyboardModeColor}"/>
                                     </StackPanel>

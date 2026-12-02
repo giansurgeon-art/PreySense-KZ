@@ -821,7 +821,7 @@
     <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+    <Setter Property="FontFamily" Value="{StaticResource MonoFontFamily}" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
