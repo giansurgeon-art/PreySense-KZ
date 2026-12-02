@@ -8,7 +8,7 @@ namespace PreySense.Tests;
 /// <summary>
 /// Shows every feature window against the real application resources so a missing or mistyped
 /// shared style or resource key fails here instead of when the user opens the window.
-/// MainWindow is excluded: its constructor creates the tray icon.
+/// MainWindow loads in its snapshot mode (no tray icon, hooks or hardware).
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -121,6 +121,26 @@ public class AllWindowsLoadTests
                 using var viewModel = new PreySense.Frontend.ViewModels.MainViewModel(new PreySense.Core.Services.MockHardwareService());
                 Func<Window>[] factories =
                 [
+                    () =>
+                    {
+                        if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
+                        {
+                            // Representative live readings so the dashboard's pills render at realistic widths.
+                            viewModel.CpuTemperatureText = "52°C";
+                            viewModel.CpuFanText = "2900 RPM";
+                            viewModel.GpuTemperatureText = "44°C";
+                            viewModel.GpuFanText = "1800 RPM";
+                            viewModel.ActiveGpuDisplayMode = "NVIDIA GeForce RTX 5070 Laptop GPU";
+                            viewModel.BatteryPercentText = "85%";
+                            viewModel.BatteryPercentValue = 85;
+                            viewModel.BatteryPowerText = "+20.1 W";
+                            viewModel.BatteryStateText = "Charging";
+                            viewModel.BatteryGlyph = PreySense.Frontend.Controls.Glyphs.BatteryCharging;
+                            viewModel.BatteryPowerState = PreySense.Battery.BatteryPowerState.Charging;
+                        }
+                        PreySense.Frontend.MainWindow.SnapshotViewModel = viewModel;
+                        return new PreySense.Frontend.MainWindow();
+                    },
                     () => new SettingsWindow(), () => new ModeSettingsWindow(), () => new FanCurveWindow(),
                     () => new KeyboardWindow(), () => new MetricsWindow(), () => new OverlaySettingsWindow(),
                     () => new GamesWindow(), () => new TuningSettingsWindow(), () => new LightingSettingsWindow(),

@@ -59,9 +59,20 @@ namespace PreySense.Frontend
             _ = vm.CommitPickedRefreshRateAsync(combo.SelectedItem as string);
         }
 
+        /// <summary>
+        /// Tests that render the dashboard to an image set this: the window then only loads its XAML with this
+        /// view model, without the tray icon, keyboard hooks or real hardware.
+        /// </summary>
+        internal static MainViewModel? SnapshotViewModel { get; set; }
+
         public MainWindow()
         {
             InitializeComponent();
+            if (SnapshotViewModel is { } snapshotViewModel)
+            {
+                DataContext = snapshotViewModel;
+                return;
+            }
             Activated += (_, _) =>
             {
                 _lastActiveWindow = this;
@@ -226,7 +237,7 @@ namespace PreySense.Frontend
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            if (!_isExplicitExit)
+            if (!_isExplicitExit && SnapshotViewModel is null)
             {
                 e.Cancel = true;
                 HideApplicationWindowsForAutoHide();

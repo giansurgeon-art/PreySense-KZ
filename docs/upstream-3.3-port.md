@@ -116,7 +116,7 @@ Remaining optional work, in the planned order:
    the fork's theme palettes).
 2. [x] **Modern UI font** — PreySense Sans (Google Sans) for text, PreySense Mono (OpenMono Nerd) for numbers and
    metrics; embedded, subset and renamed (tools/fonts/build_fonts.py, Fonts/FONT-LICENSES.md).
-3. [ ] **Dashboard redesign** (ex phase 5) — navigation buttons and telemetry pills like upstream, rebuilt by hand
+3. [x] **Dashboard redesign** (ex phase 5) — navigation buttons and telemetry pills like upstream, rebuilt by hand
    with Material glyphs and `UiText`.
 4. [ ] **Experiment: single feature window** — upstream's one-window-at-a-time + taskbar button lifecycle, on an
    experiment branch to try before deciding.

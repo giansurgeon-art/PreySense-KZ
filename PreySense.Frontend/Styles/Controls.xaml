@@ -525,13 +525,27 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <!-- Live readings in a section header: an inset pill (same sunken track as the segmented selectors). -->
   <Style x:Key="DashboardTelemetryPillStyle" TargetType="{x:Type Border}">
-    <Setter Property="Background" Value="{DynamicResource ElevatedCardBgBrush}" />
-    <Setter Property="CornerRadius" Value="5" />
-    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="Background" Value="{DynamicResource ControlTrackBrush}" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Padding" Value="10,4" />
     <Setter Property="Margin" Value="8,0,0,0" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style x:Key="DashboardPillLabelStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource OriginalStatusTextStyle}">
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <Style x:Key="DashboardPillSeparatorStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource OriginalStatusTextStyle}">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="Margin" Value="7,0" />
+  </Style>
+  <Style x:Key="DashboardPillTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource OriginalStatusTextStyle}">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
   <Style x:Key="SubtleDangerButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource WindowFooterButtonStyle}">
     <Style.Resources>

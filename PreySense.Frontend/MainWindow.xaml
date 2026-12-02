@@ -26,13 +26,14 @@
                 <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gauge}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock Text="Performance Mode" Style="{StaticResource OriginalSectionTitleStyle}" />
               </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal"
-                          VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
-                <TextBlock Style="{StaticResource OriginalStatusTextStyle}"><Run Text="CPU"/><Run Text=": "/></TextBlock>
-                <TextBlock Text="{Binding CpuTemperatureText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
-                <TextBlock Text="  •  " Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding CpuFanText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
-              </StackPanel>
+              <Border Grid.Column="1" Style="{StaticResource DashboardTelemetryPillStyle}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="CPU" Style="{StaticResource DashboardPillLabelStyle}"/>
+                  <TextBlock Text="{Binding CpuTemperatureText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
+                  <TextBlock Text="·" Style="{StaticResource DashboardPillSeparatorStyle}"/>
+                  <TextBlock Text="{Binding CpuFanText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
+                </StackPanel>
+              </Border>
             </Grid>
             <!-- Four tiles: Eco only on battery, Turbo only on AC (the active mode's tile always stays). -->
             <UniformGrid Columns="{Binding PerformanceModeTileColumns}" Rows="1" Margin="0,2,0,2">
@@ -132,13 +133,14 @@
                 <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Gpu}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock Text="GPU Mode" Style="{StaticResource OriginalSectionTitleStyle}" />
               </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal"
-                          VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
-                <TextBlock Style="{StaticResource OriginalStatusTextStyle}"><Run Text="GPU"/><Run Text=": "/></TextBlock>
-                <TextBlock Text="{Binding GpuTemperatureText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
-                <TextBlock Text="  •  " Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding GpuFanText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
-              </StackPanel>
+              <Border Grid.Column="1" Style="{StaticResource DashboardTelemetryPillStyle}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="GPU" Style="{StaticResource DashboardPillLabelStyle}"/>
+                  <TextBlock Text="{Binding GpuTemperatureText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
+                  <TextBlock Text="·" Style="{StaticResource DashboardPillSeparatorStyle}"/>
+                  <TextBlock Text="{Binding GpuFanText, Mode=OneWay}" Style="{StaticResource TelemetryValueTextStyle}"/>
+                </StackPanel>
+              </Border>
             </Grid>
             <UniformGrid Columns="{Binding GpuModeTileColumns}" Rows="1" Margin="0,2,0,2">
               <Button Height="62" Margin="3" CommandParameter="1" Command="{Binding SetGpuMuxModeCommand}" ToolTip="Automatic switching: the NVIDIA GPU takes over the screen when a game starts (NVIDIA Advanced Optimus). No restart.">
@@ -217,9 +219,10 @@
                 <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.Laptop}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock Text="Display" Style="{StaticResource OriginalSectionTitleStyle}" />
               </StackPanel>
-              <TextBlock Grid.Column="1" Text="{Binding ActiveGpuDisplayMode, Mode=OneWay}" ToolTip="GPU currently driving this screen"
-                         Style="{StaticResource OriginalStatusTextStyle}" HorizontalAlignment="Right"
-                         VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+              <Border Grid.Column="1" Style="{StaticResource DashboardTelemetryPillStyle}" ToolTip="GPU currently driving this screen">
+                <TextBlock Text="{Binding ActiveGpuDisplayMode, Mode=OneWay}" Style="{StaticResource DashboardPillTextStyle}"
+                           MaxWidth="280" TextTrimming="CharacterEllipsis"/>
+              </Border>
             </Grid>
             <!-- One row: [monitor] [Auto] [rate]. The monitor column only exists with an external display
                  active; choosing a monitor never retimes it, only a refresh-rate pick does. Auto refresh
@@ -326,17 +329,19 @@
                   </controls:ThemedIcon.Style>
                 </controls:ThemedIcon>
                 <TextBlock Text="Battery" Style="{StaticResource OriginalSectionTitleStyle}" />
-                <TextBlock AutomationProperties.AutomationId="Dashboard.BatteryPercent"
-                           Text="{Binding BatteryPercentText, Mode=OneWay}"
-                           Style="{StaticResource TelemetryValueTextStyle}"
-                           Foreground="{DynamicResource TextSecondaryBrush}"
-                           FontWeight="Medium" Margin="8,0,0,0" MinWidth="32" TextAlignment="Left"/>
               </StackPanel>
-              <TextBlock Grid.Column="1"
-                         AutomationProperties.AutomationId="Dashboard.BatteryPower"
-                         Text="{Binding BatteryPowerText, Mode=OneWay}"
-                         Style="{StaticResource BatteryStateColorStyle}"
-                         MinWidth="58" Margin="8,0,0,0"/>
+              <!-- Same telemetry pill as the other sections: charge, then signed power coloured by state. -->
+              <Border Grid.Column="1" Style="{StaticResource DashboardTelemetryPillStyle}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock AutomationProperties.AutomationId="Dashboard.BatteryPercent"
+                             Text="{Binding BatteryPercentText, Mode=OneWay}"
+                             Style="{StaticResource TelemetryValueTextStyle}"/>
+                  <TextBlock Text="·" Style="{StaticResource DashboardPillSeparatorStyle}"/>
+                  <TextBlock AutomationProperties.AutomationId="Dashboard.BatteryPower"
+                             Text="{Binding BatteryPowerText, Mode=OneWay}"
+                             Style="{StaticResource BatteryStateColorStyle}"/>
+                </StackPanel>
+              </Border>
             </Grid>
             <Grid Margin="0,8,0,2">
               <Grid.ColumnDefinitions>
@@ -381,7 +386,7 @@
               <TextBlock Grid.Column="2"
                          AutomationProperties.AutomationId="Dashboard.BatteryState"
                          Text="{Binding BatteryStateText, Mode=OneWay}"
-                         FontSize="{StaticResource FontSizeCaption}" FontWeight="Normal">
+                         FontFamily="{StaticResource AppFontFamily}" FontSize="{StaticResource FontSizeCaption}" FontWeight="Normal">
                 <TextBlock.Style>
                   <Style TargetType="TextBlock" BasedOn="{StaticResource BatteryStateColorStyle}">
                     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
@@ -392,11 +397,13 @@
           </StackPanel>
         </Border>
       </StackPanel>
-      <Grid Grid.Row="2" Margin="14,12,14,16">
+      <!-- Navigation dock: the footer buttons sit on the same sunken track as the selectors and pills. -->
+      <Border Grid.Row="2" Margin="14,10,14,14" Padding="4" CornerRadius="10" Background="{DynamicResource ControlTrackBrush}">
+      <Grid>
         <Grid.RowDefinitions>
-          <RowDefinition Height="34"/>
-          <RowDefinition Height="6"/>
-          <RowDefinition Height="34"/>
+          <RowDefinition Height="36"/>
+          <RowDefinition Height="4"/>
+          <RowDefinition Height="36"/>
         </Grid.RowDefinitions>
         <UniformGrid Grid.Row="0" Columns="3" HorizontalAlignment="Stretch">
           <Button AutomationProperties.AutomationId="BtnNavLighting" Style="{StaticResource WindowFooterButtonStyle}" Click="KeyboardButton_Click">
@@ -447,6 +454,7 @@
           </Button>
         </Grid>
       </Grid>
+      </Border>
     </Grid>
   </Border>
 </Window>
