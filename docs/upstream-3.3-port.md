@@ -72,7 +72,7 @@ upstream v3.3.0), keeping the fork side on conflicts, then removing what depends
 - [x] Motion skips animating state that arrives as a control appears (per-device Sync switch re-animated on
       every switch to Turbo Key)
 - [x] Checked on the laptop by the user
-- [ ] Theme swatch previews in the theme dropdown (`ThemeChoiceTemplate` is in place; needs fork theme colors)
+- [-] Theme swatch previews: moved to "Next"
 
 ## UI review
 
@@ -100,21 +100,29 @@ rendered because its constructor creates the tray icon.
 - [x] Reset preset: kept at the factory ladder with 0 % (safe until the PHN16-73 WMI % behaviour is measured)
 - [x] Tests rewritten for points (follower, editor bounds/add, storage round-trip, migration, defaults)
 - [x] `docs/fan_control.md` and `preysense.schema.json` updated
-- [ ] Checked on the laptop by the user (editing, saving, migration of the current curves)
+- [x] Checked on the laptop by the user
 - [x] Check WMI % behavior on the PHN16-73: a boost over the firmware's own speed for the current temperature (0 % keeps it, 100 % = max ~6320/6070 RPM in every mode); docs/ec-phn16-73.md
-
-## Phase 5 — Dashboard redesign (optional)
-
-- [ ] Navigation buttons and telemetry pills, rebuilt by hand with Material glyphs and `UiText`
 
 ## Release
 
-- [x] 3.2.0: version bump, notes, tag (phases 1-4; phase 5 stays optional)
+- [x] 3.2.0: version bump, notes, tag (phases 1-4)
+- [x] 3.2.1: minimum RPM in the fan editor, PHN16-73 EC research and docs
 
-## Backlog
+## Next (after 3.2.1)
 
-- [x] Real RPM control on the PHN16-73: researched (docs/ec-phn16-73.md). Cleyton Alves' predator-sense uses the
-  same WMI % path; the EC has no RPM target table, WMI fan calls go through SMM. Closed-loop RPM targets were judged
-  not worth it. The % is a boost over the firmware's own temperature-based speed, so the editor shows a guaranteed Minimum RPM.
-- Modern UI font (Google Sans or similar).
-- Experiment: upstream's single-feature-window lifecycle.
+Remaining optional work, in the planned order:
+
+1. [ ] **Theme swatches** — the theme dropdown shows each theme's colors (`ThemeChoiceTemplate` exists; wire it to
+   the fork's theme palettes).
+2. [ ] **Modern UI font** — pick (Google Sans or similar), embed and apply through the existing type scale tokens.
+3. [ ] **Dashboard redesign** (ex phase 5) — navigation buttons and telemetry pills like upstream, rebuilt by hand
+   with Material glyphs and `UiText`.
+4. [ ] **Experiment: single feature window** — upstream's one-window-at-a-time + taskbar button lifecycle, on an
+   experiment branch to try before deciding.
+
+## Done research
+
+- Real RPM control on the PHN16-73: researched (docs/ec-phn16-73.md). Cleyton Alves' predator-sense uses the same
+  WMI % path; the EC has no RPM target table and WMI fan calls go through SMM. Closed-loop RPM targets were judged
+  not worth it; the % is a boost over the firmware's own temperature-based speed, so the editor shows a guaranteed
+  Minimum RPM.

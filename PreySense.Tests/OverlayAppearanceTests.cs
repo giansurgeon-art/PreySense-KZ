@@ -706,6 +706,10 @@ public class OverlayAppearanceTests
         var type = typeof(HardwareOverlay);
         type.GetField("_currentFps", flags)!.SetValue(overlay, 4);
         using var font = new Font("Bahnschrift", 54, FontStyle.Bold, GraphicsUnit.Pixel);
+        // The overlapping strokes are a property of Bahnschrift's "4"; GDI+ silently substitutes another face
+        // when the font is not registered on the machine.
+        if (!font.Name.Equals("Bahnschrift", StringComparison.OrdinalIgnoreCase))
+            Assert.Inconclusive("Bahnschrift is not installed; GDI+ substituted " + font.Name + ".");
         using var glyph = (System.Drawing.Drawing2D.GraphicsPath)type.GetMethod("CreateFpsGlyphs", flags)!
             .Invoke(overlay, [font])!;
         using var alternate = (System.Drawing.Drawing2D.GraphicsPath)glyph.Clone();
