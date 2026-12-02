@@ -48,6 +48,12 @@ namespace PreySense.Frontend
         {
             try
             {
+                if (Services.EcResearchCommand.IsInvocation(e.Args))
+                {
+                    ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                    Shutdown(Services.EcResearchCommand.Run(e.Args, SingleInstanceMutexName));
+                    return;
+                }
                 if (Services.TuningCommand.IsCliInvocation(e.Args))
                 {
                     ShutdownMode = ShutdownMode.OnExplicitShutdown;
