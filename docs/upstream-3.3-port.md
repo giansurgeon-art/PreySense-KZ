@@ -118,7 +118,8 @@ Remaining optional work, in the planned order:
    metrics; embedded, subset and renamed (tools/fonts/build_fonts.py, Fonts/FONT-LICENSES.md).
 3. [x] **Dashboard redesign** (ex phase 5) — navigation buttons and telemetry pills like upstream, rebuilt by hand
    with Material glyphs and `UiText`.
-4. [ ] **Experiment: single feature window** — upstream's one-window-at-a-time + taskbar button lifecycle, on an
+4. [-] **Experiment: single feature window** — tried (one window at a time, taskbar buttons, Esc closes); rejected,
+   the owned/topmost feature windows stay.  — upstream's one-window-at-a-time + taskbar button lifecycle, on an
    experiment branch to try before deciding.
 
 ## Done research
