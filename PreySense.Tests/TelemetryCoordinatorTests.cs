@@ -411,7 +411,13 @@ namespace PreySense.Tests
                 timestampProvider: () => mockTime);
 
             TelemetryCoordinator.SetDemand(TelemetryDemand.Overlay, true);
-            TelemetryCoordinator.Poll();
+            // The master timer can be mid-poll when SetDemand schedules it; Poll() then returns early and the
+            // timer's own poll (same mock sampler) publishes the snapshot moments later.
+            Assert.IsTrue(SpinWait.SpinUntil(() =>
+            {
+                TelemetryCoordinator.Poll();
+                return TelemetryCoordinator.CurrentSnapshot.IsValid;
+            }, TimeSpan.FromSeconds(2)), "A snapshot was published");
 
             Assert.IsFalse(TelemetryCoordinator.IsSnapshotExpired(), "Fresh snapshot is not expired");
             Assert.AreEqual(25, TelemetryCoordinator.CurrentSnapshot.CpuUsage);

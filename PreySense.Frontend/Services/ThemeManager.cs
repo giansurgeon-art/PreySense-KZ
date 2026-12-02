@@ -214,6 +214,8 @@ public static class ThemeManager
         TrayIconManager.ApplyMenuTheme(isLight);
         if (Application.Current is not null)
         {
+            // Theme switches swap brushes at once; hover/press tweens would otherwise animate every control.
+            Motion.SuspendBrushTransitionsForThemeChange();
             foreach (var (key, colors) in Palette)
             {
                 var color = glass && GlassPalette.TryGetValue(key, out var translucent) ? translucent : isLight ? colors.Light : DarkColor(key);
@@ -238,6 +240,8 @@ public static class ThemeManager
             SetBrush("WindowShellBorderBrush", Colors.Transparent);
             SetBrush("SeparatorBrush", glass ? Parse("#28FFFFFF") : isLight ? Palette["BorderMainColor"].Light : DarkColor("BorderMainColor"));
             SetBrush("SurfaceOverlayLightBrush", isLight ? Parse("#14000000") : Parse("#14FFFFFF"));
+            // Softer accent for hover/focus borders on inputs.
+            SetBrush("AccentMutedBrush", Color.FromArgb(0x8C, Accent.R, Accent.G, Accent.B));
             Application.Current.Resources["WindowShellBorderThickness"] = new Thickness(0);
             Application.Current.Resources["SelectedControlBorderThickness"] = new Thickness(2);
             SetBrush("InputBgBrush", isLight ? Palette["ButtonMainColor"].Light : DarkColor("ButtonMainColor"));

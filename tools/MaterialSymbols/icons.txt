@@ -32,3 +32,5 @@ battery_android_frame_3         # battery
 battery_android_frame_4         # battery
 battery_android_frame_5         # battery
 battery_android_frame_6         # battery
+keyboard_arrow_up               # stepper
+keyboard_arrow_down             # stepper

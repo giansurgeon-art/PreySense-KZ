@@ -104,6 +104,8 @@ namespace PreySense.Frontend
 
             Services.LocalizationService.Initialize();
             Services.ThemeManager.LoadAndApply();
+            // Focus rings show only during keyboard navigation, not after mouse clicks.
+            Services.DashboardNavigationFocus.Initialize();
 
             // Start cross-process show event listener
             try

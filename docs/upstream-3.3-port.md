@@ -40,19 +40,30 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 - [x] Startup update check deferred by 5 s, cancelled on exit
 - [x] `Motion.cs` added (durations/easing used by the transitions; the control animations come in phase 3)
 - [-] Upstream's Motion segment-indicator test: depends on the render clock and flaked locally, dropped
-- [ ] Checked on the laptop by the user (open/close windows in Dark, Light and Glass; dialogs; restore from tray)
+- [x] Checked on the laptop by the user
 
 ## Phase 3 — Fluent controls and type scale
 
-- [ ] `Motion.cs` (brush tweens, sliding selection, chevron rotation; skipped when animations are off/minimized)
-- [ ] Theme switch suspends brush transitions
-- [ ] Controls ported style by style: Button/Primary/Icon → ScrollBar → ComboBox → Slider → Switch →
-      TextBox/PasswordBox/Search → ContextMenu/ToolTip/CheckBox/Expander
-- [ ] Upstream's 3 Lucide icons in `Controls.xaml` → Material glyphs
-- [ ] Type scale tokens (Title 14, Section 13, Body 13, Control 12, Caption 11.5) checked in all 6 languages
-- [ ] Spacing tokens (`StandardActionHeight`, `CompactSelectionHeight`, …)
-- [ ] Shared rows polish: `SettingSwitchRow`, `SettingSliderRow`, `SettingActionRow`, `SettingDropdownRow`, `WindowTitleBar`
-- [ ] Smoke test captures of every window
+Approach: three-way merge of the shared styles/controls (fork HEAD, upstream 3.1.6 content base `b67a0eb`,
+upstream v3.3.0), keeping the fork side on conflicts, then removing what depends on rejected features.
+
+- [x] `Motion.cs` in use by the merged control templates (brush tweens, sliding selection, chevron rotation,
+      press scale; skipped when animations are off/minimized)
+- [x] Theme switch suspends brush transitions (`ThemeManager.Apply`)
+- [x] `Controls.xaml` merged: buttons (primary/subtle danger/icon), scrollbar, ComboBox, slider, switch,
+      TextBox/PasswordBox, ContextMenu/MenuItem, ToolTip, CheckBox, Expander, focus visuals
+- [x] Dropped upstream-only styles: `SearchTextBoxStyle` (Games search), `GameFavoriteButtonStyle`
+- [x] Lucide → Material: close (`close`), stepper chevrons (`keyboard_arrow_up/down`); `SettingIconButtonStyle` takes a glyph
+- [x] Keyboard-only focus rings (`DashboardNavigationFocus`)
+- [x] Type scale tokens: Title 14, Section 13, Body 13, Control 12, Caption 11.5; tabular digits on values
+- [x] Spacing tokens `StandardActionHeight` / `CompactSelectionHeight`; fork window content/footer margins kept
+- [x] Colors: fork's neutral palette kept; added `AccentMutedBrush` (per theme)
+- [x] Shared rows merged: `SettingSwitchRow`, `SettingSliderRow`, `SettingActionRow`, `SettingDropdownRow`,
+      `SettingValueRow`, `WindowTitleBar` (fork tray icon kept), `RectangularSwitch`, `LabeledTabSwitcher`, `ColorSwatchPicker`
+- [x] New test: every feature window loads and applies its templates with the shared styles
+- [x] Fixed flaky `ExpiredSnapshot_IsMarkedInvalidAfterStaleThreshold` (raced the master timer)
+- [ ] Checked on the laptop by the user, including Spanish text fitting with the larger body size
+- [ ] Theme swatch previews in the theme dropdown (`ThemeChoiceTemplate` is in place; needs fork theme colors)
 
 ## Phase 4 — Fan curves
 

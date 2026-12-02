@@ -22,6 +22,8 @@ public static class Glyphs
     public const string Settings = "";      // settings
     public const string Gauge = "";         // speed
     public const string Close = "";         // close
+    public const string ChevronUp = "";     // keyboard_arrow_up
+    public const string ChevronDown = "";   // keyboard_arrow_down
 
     // Performance modes
     public const string Eco = "";           // eco
