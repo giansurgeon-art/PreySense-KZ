@@ -1,18 +1,20 @@
 namespace PreySense.Mode;
 
 /// <summary>
-/// Follows a custom fan curve: increases apply immediately; decreases wait for the temperature to fall by
-/// the hysteresis and, optionally, for the lower request to persist for the decrease delay. No timer or keepalive.
+/// Follows a custom fan curve with temperature hysteresis and an optional decrease delay.
 /// The request itself always comes from <see cref="FanCurveMath"/>, the same math the editor graph draws.
 /// </summary>
 public sealed class FanCurveFollower
 {
     public const int CoolingHysteresisCelsius = FanCurveProfile.DefaultHysteresisCelsius;
+    private const int MinimumDutyChange = 5;
+    private const long MaxPendingDutyMs = 30_000;
     // Current point per fan: -1 = lead-in (below the first point).
     private int _cpuPoint = -1, _gpuPoint = -1;
     private int? _cpuEffectiveTemp, _gpuEffectiveTemp;
     private int? _cpuLastDuty, _gpuLastDuty;
     private long? _cpuDecreaseSinceMs, _gpuDecreaseSinceMs;
+    private long? _cpuPendingDutySinceMs, _gpuPendingDutySinceMs;
 
     /// <summary>Diagnostics: 0 = lead-in, N = the Nth point is in effect.</summary>
     public int CpuStage => _cpuPoint + 1;
@@ -37,6 +39,26 @@ public sealed class FanCurveFollower
         cpuDuty = DelayDecrease(cpuDuty, delaySeconds, now, ref _cpuLastDuty, ref _cpuDecreaseSinceMs);
         gpuDuty = DelayDecrease(gpuDuty, delaySeconds, now, ref _gpuLastDuty, ref _gpuDecreaseSinceMs);
         return (cpuDuty, gpuDuty, Math.Max(CpuStage, GpuStage));
+    }
+
+    /// <summary>Holds small changes independently for each fan until a later sample can send them.</summary>
+    public (int CpuPercent, int GpuPercent) SelectDutyForWrite(
+        int cpuRequested, int gpuRequested, int? cpuApplied, int? gpuApplied, long nowMs) =>
+        (SelectDuty(cpuRequested, cpuApplied, nowMs, ref _cpuPendingDutySinceMs),
+         SelectDuty(gpuRequested, gpuApplied, nowMs, ref _gpuPendingDutySinceMs));
+
+    private static int SelectDuty(int requested, int? applied, long nowMs, ref long? pendingSinceMs)
+    {
+        if (applied is int last && requested != last && requested is > 0 and < 100
+            && Math.Abs(requested - last) < MinimumDutyChange)
+        {
+            pendingSinceMs ??= nowMs;
+            if (nowMs - pendingSinceMs.Value <= MaxPendingDutyMs)
+                return last;
+        }
+
+        pendingSinceMs = null;
+        return requested;
     }
 
     private static int Follow(FanCurveProfile profile, bool gpu, int temperature, int hysteresis,
@@ -93,5 +115,6 @@ public sealed class FanCurveFollower
         _cpuEffectiveTemp = _gpuEffectiveTemp = null;
         _cpuLastDuty = _gpuLastDuty = null;
         _cpuDecreaseSinceMs = _gpuDecreaseSinceMs = null;
+        _cpuPendingDutySinceMs = _gpuPendingDutySinceMs = null;
     }
 }

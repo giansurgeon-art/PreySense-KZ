@@ -31,6 +31,7 @@ namespace PreySense.Helpers
 
         public static class BatteryMethods
         {
+            public const string GetHealthControlStatus = "GetBatteryHealthControlStatus";
             public const string SetHealthControl = "SetBatteryHealthControl";
         }
 

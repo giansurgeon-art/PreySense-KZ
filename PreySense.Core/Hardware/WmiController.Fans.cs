@@ -1,3 +1,4 @@
+using PreySense.Core.Hardware;
 using PreySense.Core.Services;
 using PreySense.Mode;
 
@@ -32,12 +33,45 @@ public partial class WmiController
         return SendCommand(AcerWmi.GamingMethods.SetFanSpeed, payload).success;
     }
 
+    public bool SetStartupFanSpeeds(byte cpuSpeed, byte gpuSpeed)
+    {
+        lock (_lock)
+        {
+            cpuSpeed = EcFanPolicy.ClampDuty(cpuSpeed);
+            gpuSpeed = EcFanPolicy.ClampDuty(gpuSpeed);
+            try
+            {
+                if (Phn16_73EcTelemetry.TryApplyStartupFanSpeedsForThisMachine(cpuSpeed, gpuSpeed, () => SetFanBehavior(2)))
+                {
+                    _lastSetFanMode = 2;
+                    _lastSetCpuSpeed = cpuSpeed;
+                    _lastSetGpuSpeed = gpuSpeed;
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Could not activate staged startup fan speeds: {ex.Message}");
+            }
+
+            _lastSetFanMode = -1;
+            return SetFanControlWmi(2, cpuSpeed, gpuSpeed);
+        }
+    }
+
     public bool SetFanControlWmi(int mode, int cpuSpeed = 50, int gpuSpeed = 50)
     {
         lock (_lock)
         {
             cpuSpeed = EcFanPolicy.ClampDuty(cpuSpeed);
             gpuSpeed = EcFanPolicy.ClampDuty(gpuSpeed);
+            if (_lastSetFanMode < 0 && Phn16_73EcTelemetry.ReadFanSettingsForThisMachine() is { } current &&
+                current.CpuMode == mode && current.GpuMode == mode)
+            {
+                _lastSetFanMode = mode;
+                _lastSetCpuSpeed = current.CpuDuty ?? -1;
+                _lastSetGpuSpeed = current.GpuDuty ?? -1;
+            }
             bool force = mode != _lastSetFanMode;
             if (!force && (mode != 2 || cpuSpeed == _lastSetCpuSpeed && gpuSpeed == _lastSetGpuSpeed))
                 return true;

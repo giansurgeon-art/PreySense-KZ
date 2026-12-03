@@ -38,11 +38,13 @@ namespace PreySense.Core.Services
         byte CurrentPowerMode { get; }
         bool TryGetPowerMode(out byte mode) { mode = CurrentPowerMode; return true; }
         bool SetPowerMode(byte mode);
+        bool EnsurePowerMode(byte mode) => SetPowerMode(mode);
         event EventHandler<byte>? PowerModeChanged;
 
         // Fan Control
         bool SetFanMode(byte cpuMode, byte gpuMode);
         bool SetFanSpeeds(byte cpuPercentage, byte gpuPercentage);
+        bool SetStartupFanSpeeds(byte cpuPercentage, byte gpuPercentage) => SetFanSpeeds(cpuPercentage, gpuPercentage);
         void InvalidateFanTargets() { }
 
         // Battery Control
@@ -75,11 +77,13 @@ namespace PreySense.Core.Services
 
         // Native WMI / platform system controls
         bool TryGetLcdOverdrive(out bool enabled) { enabled = false; return false; }
+        bool TryGetLcdOverdriveForRestore(out bool enabled) => TryGetLcdOverdrive(out enabled);
         bool SetLcdOverdrive(bool enable);
         void SetKbdBacklightTimeoutSeconds(int seconds);
         bool TryGetKeyboardBacklightStatus(out PreySense.Core.Hardware.AcerEcHidBacklight.Status status) { status = default; return false; }
         void NoteKeyboardBrightness(byte brightness) { }
         int GetUsbChargingLevel();
+        int GetUsbChargingLevelForRestore() => GetUsbChargingLevel();
         void SetUsbChargingLevel(int percent);
 
         // Display & Vision. The parameterless members target the built-in panel.

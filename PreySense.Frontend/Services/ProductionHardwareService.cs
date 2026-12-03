@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using PreySense.Battery;
+using PreySense.Core.Hardware;
 using PreySense.Core.Services;
 using PreySense.Gpu;
 using PreySense.Helpers;
@@ -15,6 +16,7 @@ namespace PreySense.Frontend.Services
         private readonly BatteryPowerReader _batteryPowerReader = new();
         private readonly Lazy<CustomLightingEffectsEngine> _lightingEngine;
         private readonly Lazy<int?> _memorySpeed = new(ReadMemorySpeed);
+        private readonly Lazy<Phn16_73EcTelemetry?> _ecTelemetry = new(Phn16_73EcTelemetry.ForThisMachine);
         private int _kbdTimeoutSeconds;
 
         public event EventHandler<byte>? PowerModeChanged;
@@ -57,7 +59,8 @@ namespace PreySense.Frontend.Services
             TelemetryCollector.Read(requested, this, fanOnly);
 
         CpuTelemetrySnapshot? ITelemetrySources.ReadCpuUsage() => CpuUsageMonitor.GetSnapshot(aggregateOnly: true);
-        int? ITelemetrySources.ReadCpuTemperature() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadPackageTemperature();
+        int? ITelemetrySources.ReadCpuTemperature() =>
+            _ecTelemetry.Value?.ReadCpuTemperature() ?? CpuDriverRuntime.Telemetry?.ReadPackageTemperature();
         float? ITelemetrySources.ReadCpuVoltage() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadCoreVoltageVid();
         float? ITelemetrySources.ReadCpuPower() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadPackagePowerWatts();
         ulong? ITelemetrySources.ReadCpuThrottleReasons() => PreySense.Core.Hardware.CpuDriverRuntime.Telemetry?.ReadPackageThrottleReasons();
@@ -75,7 +78,8 @@ namespace PreySense.Frontend.Services
                 NvmlHelper.Shutdown();
                 return default;
             }
-            return Gpu.ReadMetrics(metrics);
+            var ec = (metrics & TelemetryMetrics.GpuTemperature) != 0 ? _ecTelemetry.Value : null;
+            return Gpu.ReadMetrics(metrics, ec is null ? null : ec.ReadGpuTemperature);
         }
 
         CpuClockSnapshot ITelemetrySources.ReadCpuClockSnapshot(TelemetryMetrics requested) => ReadDriverClocks(requested);
@@ -127,8 +131,16 @@ namespace PreySense.Frontend.Services
 
         (int? Cpu, int? Gpu) ITelemetrySources.ReadFanRpms(bool cpu, bool gpu)
         {
-            var fans = _wmi.ReadThermalSensors(includeTemperatures: false, readCpuRpm: cpu, readGpuRpm: gpu);
-            return (fans.CpuRpm >= 0 ? fans.CpuRpm : null, fans.GpuRpm >= 0 ? fans.GpuRpm : null);
+            var (cpuRpm, gpuRpm) = _ecTelemetry.Value?.ReadFanRpms(cpu, gpu) ?? default;
+            bool readCpuWmi = cpu && !cpuRpm.HasValue;
+            bool readGpuWmi = gpu && !gpuRpm.HasValue;
+            if (readCpuWmi || readGpuWmi)
+            {
+                var fans = _wmi.ReadThermalSensors(includeTemperatures: false, readCpuRpm: readCpuWmi, readGpuRpm: readGpuWmi);
+                cpuRpm ??= fans.CpuRpm >= 0 ? fans.CpuRpm : null;
+                gpuRpm ??= fans.GpuRpm >= 0 ? fans.GpuRpm : null;
+            }
+            return (cpuRpm, gpuRpm);
         }
 
         private static int? ReadMemorySpeed()
@@ -150,9 +162,13 @@ namespace PreySense.Frontend.Services
 
         public void RefreshGpuAdapter() => NvidiaGpuControl.Shared.RefreshDevice();
 
-        public bool SetPowerMode(byte mode)
+        public bool SetPowerMode(byte mode) => ApplyPowerMode(mode, onlyIfChanged: false);
+
+        public bool EnsurePowerMode(byte mode) => ApplyPowerMode(mode, onlyIfChanged: true);
+
+        private bool ApplyPowerMode(byte mode, bool onlyIfChanged)
         {
-            bool ok = _wmi.SetPowerMode(mode);
+            bool ok = onlyIfChanged ? _wmi.EnsurePowerMode(mode) : _wmi.SetPowerMode(mode);
             if (ok)
             {
                 PowerModeChanged?.Invoke(this, mode);
@@ -169,6 +185,9 @@ namespace PreySense.Frontend.Services
         {
             return _wmi.SetFanControl(2, cpuPercentage, gpuPercentage);
         }
+
+        public bool SetStartupFanSpeeds(byte cpuPercentage, byte gpuPercentage) =>
+            _wmi.SetStartupFanSpeeds(cpuPercentage, gpuPercentage);
 
         public void InvalidateFanTargets() => _wmi.InvalidateFanTargets();
 
@@ -244,6 +263,7 @@ namespace PreySense.Frontend.Services
 
         // WMI / platform system controls
         public bool TryGetLcdOverdrive(out bool enabled) => _wmi.TryGetLcdOverdrive(out enabled);
+        public bool TryGetLcdOverdriveForRestore(out bool enabled) => _wmi.TryGetLcdOverdriveForRestore(out enabled);
         public bool SetLcdOverdrive(bool enable)
         {
             return _wmi.SetLcdOverdrive(enable);
@@ -268,6 +288,7 @@ namespace PreySense.Frontend.Services
         public void NoteKeyboardBrightness(byte brightness) => _wmi.NoteBrightness(brightness);
 
         public int GetUsbChargingLevel() => _wmi.GetUsbChargingLevel();
+        public int GetUsbChargingLevelForRestore() => _wmi.GetUsbChargingLevelForRestore();
         public void SetUsbChargingLevel(int percent) => _wmi.SetUsbChargingLevel(percent);
 
         public int GetDisplayRefreshRate() => DisplayManager.GetCurrentRefreshRate();

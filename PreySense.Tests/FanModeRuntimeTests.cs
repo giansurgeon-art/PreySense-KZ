@@ -126,6 +126,55 @@ public class FanModeRuntimeTests
         Assert.AreEqual(50, vm.AppliedGpuFanPercent);
         CollectionAssert.AreEqual(new[] { "curve:40/50" }, hardware.Calls);
     }
+
+    [TestMethod]
+    public void CurveUpdatesDoNotSendHeldChangesForTheOtherFan()
+    {
+        var hardware = new RecordingFans();
+        var vm = Create(hardware);
+        Select(vm, FanControlMode.Custom);
+        Set(vm, "_runningFanProfile", new FanCurveProfile
+        {
+            ControlMode = FanControlMode.Custom,
+            Interpolation = FanCurveInterpolation.Linear,
+            HysteresisCelsius = 0,
+            CpuPoints = [new(50, 40), new(60, 50)],
+            GpuPoints = [new(50, 40), new(60, 50)]
+        });
+        var sample = hardware.GetCurrentTelemetry();
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 50, GpuTemp = 50 });
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 54, GpuTemp = 54 });
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 55, GpuTemp = 54 });
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 57, GpuTemp = 56 });
+
+        CollectionAssert.AreEqual(new[] { "curve:40/40", "curve:45/40", "curve:45/46" }, hardware.Calls);
+        Assert.AreEqual(45, vm.AppliedCpuFanPercent);
+        Assert.AreEqual(46, vm.AppliedGpuFanPercent);
+    }
+
+    [TestMethod]
+    public void OnlyTheFirstValidCurveSampleUsesStartupFanActivation()
+    {
+        var hardware = new RecordingFans();
+        var vm = Create(hardware);
+        Select(vm, FanControlMode.Custom);
+        Set(vm, "_startupFanTargetsPending", true);
+        Set(vm, "_runningFanProfile", new FanCurveProfile
+        {
+            ControlMode = FanControlMode.Custom,
+            Interpolation = FanCurveInterpolation.Linear,
+            HysteresisCelsius = 0,
+            CpuPoints = [new(50, 40), new(60, 50)],
+            GpuPoints = [new(50, 40), new(60, 50)]
+        });
+        var sample = hardware.GetCurrentTelemetry();
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = -1, GpuTemp = -1 });
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 50, GpuTemp = 50 });
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 60, GpuTemp = 50 });
+        Run(vm, "ReleaseCustomFans");
+
+        CollectionAssert.AreEqual(new[] { "startup:40/40", "curve:50/40", "mode:0" }, hardware.Calls);
+    }
     [TestMethod]
     public void HotSamplesUseSavedCurveAndMissingSamplesDoNotSwitchToAuto()
     {
@@ -319,5 +368,6 @@ public class FanModeRuntimeTests
         public bool TryGetPowerMode(out byte mode) { PowerModeReads++; mode = 1; return ModeReadable; }
         public new bool SetFanMode(byte cpuMode, byte gpuMode) { Calls.Add($"mode:{cpuMode}"); return !FailWrites; }
         public new bool SetFanSpeeds(byte cpuPercentage, byte gpuPercentage) { Calls.Add($"curve:{cpuPercentage}/{gpuPercentage}"); return !FailWrites; }
+        public bool SetStartupFanSpeeds(byte cpuPercentage, byte gpuPercentage) { Calls.Add($"startup:{cpuPercentage}/{gpuPercentage}"); return !FailWrites; }
     }
 }

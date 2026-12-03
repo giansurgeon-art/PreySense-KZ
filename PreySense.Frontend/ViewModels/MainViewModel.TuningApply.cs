@@ -118,7 +118,7 @@ public partial class MainViewModel
         return new(true, "Applied and read back successfully.");
     }
 
-    internal DriverTuningResult ApplySavedDriverTuning(byte mode)
+    internal DriverTuningResult ApplySavedDriverTuning(byte mode, bool onlyIfModeChanged = false)
     {
         var tuning = (TuningConfigurationReader?.Invoke() ?? TuningStore.GetCurrent()).Tuning;
         var profile = mode switch
@@ -128,19 +128,20 @@ public partial class MainViewModel
         };
         bool applyCpuLimits = tuning.EnableCpuPowerLimitControl && profile.ApplyCpuLimits;
         int? gpuPowerCap = tuning.EnableGpuPowerLimitControl ? profile.GpuPowerCapWatts : null;
-        if (!_hw.SetPowerMode(mode))
+        if (!(onlyIfModeChanged ? _hw.EnsurePowerMode(mode) : _hw.SetPowerMode(mode)))
             return new(false, "Could not switch Acer mode.");
         return ExecuteRequestedTuning(new(mode,
             profile.CpuPl1Watts ?? 0, profile.CpuPl2Watts ?? 0, profile.TauSeconds ?? 0,
             ApplyCpuLimits: applyCpuLimits, GpuPowerCapWatts: gpuPowerCap, ManageGpuPowerCap: true));
     }
 
-    internal DriverTuningResult RestoreSavedPowerMode(byte mode)
+    internal DriverTuningResult RestoreSavedPowerMode(byte mode, bool onlyIfModeChanged = false)
     {
         try
         {
-            if (IsHardwareTuningEnabled) return ApplySavedDriverTuning(mode);
-            return _hw.SetPowerMode(mode) ? new(true, "Acer mode restored.")
+            if (IsHardwareTuningEnabled) return ApplySavedDriverTuning(mode, onlyIfModeChanged);
+            bool restored = onlyIfModeChanged ? _hw.EnsurePowerMode(mode) : _hw.SetPowerMode(mode);
+            return restored ? new(true, "Acer mode restored.")
                 : new(false, "Could not switch Acer mode.");
         }
         catch (Exception ex) { return new(false, ex.Message); }

@@ -231,7 +231,7 @@ public class ExtendedLightingEditorTests
             store.Update(config => config.Lighting.Devices[id] = new() { Mode = -1, ColorHex = "#123456" });
             var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var restore = (Task)typeof(MainViewModel).GetMethod("RestoreExtendedLightingAfterAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .Invoke(vm, [ready.Task])!;
+                .Invoke(vm, [ready.Task, false])!;
             Assert.IsFalse(hardware.Entered.IsSet, "Device restoration must wait for the primary keyboard operation.");
             ready.SetResult();
             await restore.WaitAsync(TimeSpan.FromSeconds(3));
@@ -271,7 +271,7 @@ public class ExtendedLightingEditorTests
             store.Update(config => config.Lighting.Devices[id] = new() { Mode = 0, ColorHex = "#112233" });
             vm.SelectedLightingDevice = device;
             restore = (Task)typeof(MainViewModel).GetMethod("RestoreExtendedLightingAfterAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .Invoke(vm, [Task.CompletedTask])!;
+                .Invoke(vm, [Task.CompletedTask, false])!;
             Assert.IsTrue(discovering.Wait(TimeSpan.FromSeconds(3)));
             vm.DeviceLightingColorHex = "#ABCDEF";
             Assert.IsTrue(vm.ApplySelectedLightingDeviceAsync().Wait(TimeSpan.FromSeconds(3)));
@@ -328,7 +328,7 @@ public class ExtendedLightingEditorTests
             store.Update(config => config.Lighting.Devices[id] = new() { Mode = -1, ColorHex = "#123456" });
             Task keyboard = keyboardStartupFails ? Task.FromException(new IOException("Simulated keyboard startup failure")) : Task.CompletedTask;
             var restore = (Task)typeof(MainViewModel).GetMethod("RestoreExtendedLightingAfterAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .Invoke(vm, [keyboard])!;
+                .Invoke(vm, [keyboard, false])!;
             await restore.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.IsFalse(hardware.Entered.IsSet);
             Assert.AreEqual("#123456", store.GetCurrent().Lighting.Devices[id].ColorHex);

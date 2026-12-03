@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using PreySense;
 using PreySense.Core.Configuration;
+using PreySense.Core.Hardware;
 using PreySense.Core.Services;
 using PreySense.Mode;
 using PreySense.Rgb;
@@ -45,6 +46,7 @@ namespace PreySense.Helpers
         // fails or returns an unknown byte on some firmwares. Cache the last known
         // Quiet/Balanced/Performance/Turbo/Eco value so mode-gated GPU apply can proceed.
         private byte? _lastKnownPowerMode;
+        private bool _confirmPowerModeOverWmi;
         private Color[] _zoneColors = new Color[4] { 
             Color.FromArgb(0, 150, 255), 
             Color.FromArgb(0, 150, 255), 
@@ -59,6 +61,7 @@ namespace PreySense.Helpers
 
         private static ManagementObject? FirstOrDefaultAndDisposeRest(ManagementObjectSearcher searcher)
         {
+            using var trace = CallTrace?.Start("Query", fields: searcher.Query.QueryString);
             using var results = searcher.Get();
             ManagementObject? first = null;
             foreach (ManagementBaseObject item in results)
@@ -157,7 +160,7 @@ namespace PreySense.Helpers
 
                     if (!_cachedGamingMethodParams.TryGetValue(method, out var cached))
                     {
-                        var created = obj.GetMethodParameters(method);
+                        var created = GetWmiMethodParameters(obj, method);
                         string inputName = "gmInput";
                         foreach (var inProp in created.Properties.Cast<PropertyData>())
                         {
@@ -182,7 +185,7 @@ namespace PreySense.Helpers
                         _ => input
                     };
                     cached.Params[cached.InputName] = typedInput;
-                    using var outParams = obj.InvokeMethod(method, cached.Params, null);
+                    using var outParams = InvokeWmi(obj, method, cached.Params, input);
                     // Dynamically discover the output parameter name
                     string outputName = "gmOutput";
                     foreach (var outProp in outParams.Properties.Cast<PropertyData>())
@@ -445,12 +448,12 @@ namespace PreySense.Helpers
                     if (obj == null)
                         return new ThermalSnapshot(-1, -1, -1, -1);
 
-                    var inParams = _cachedGetGamingSysInfoParams ??= obj.GetMethodParameters(AcerWmi.GamingMethods.GetSystemInfo);
+                    var inParams = _cachedGetGamingSysInfoParams ??= GetWmiMethodParameters(obj, AcerWmi.GamingMethods.GetSystemInfo);
                     int cpuTemp = includeTemperatures ? ReadSensor(ref obj, inParams, AcerWmi.Sensors.CpuTemperature) : -1;
                     // GPU temperature comes from NVIDIA; avoid the stale EC GPU sensor.
                     int gpuTemp = 0;
-                    int cpuRpm = readCpuRpm && obj != null ? RoundToNearest100(ReadSensor(ref obj, _cachedGetGamingSysInfoParams ??= obj.GetMethodParameters(AcerWmi.GamingMethods.GetSystemInfo), AcerWmi.Sensors.CpuFanRpm)) : -1;
-                    int gpuRpm = readGpuRpm && obj != null ? RoundToNearest100(ReadSensor(ref obj, _cachedGetGamingSysInfoParams ??= obj.GetMethodParameters(AcerWmi.GamingMethods.GetSystemInfo), AcerWmi.Sensors.GpuFanRpm)) : -1;
+                    int cpuRpm = readCpuRpm && obj != null ? RoundToNearest100(ReadSensor(ref obj, _cachedGetGamingSysInfoParams ??= GetWmiMethodParameters(obj, AcerWmi.GamingMethods.GetSystemInfo), AcerWmi.Sensors.CpuFanRpm)) : -1;
+                    int gpuRpm = readGpuRpm && obj != null ? RoundToNearest100(ReadSensor(ref obj, _cachedGetGamingSysInfoParams ??= GetWmiMethodParameters(obj, AcerWmi.GamingMethods.GetSystemInfo), AcerWmi.Sensors.GpuFanRpm)) : -1;
                     return new ThermalSnapshot(cpuTemp, gpuTemp, cpuRpm, gpuRpm);
                 }
                 catch
@@ -470,7 +473,7 @@ namespace PreySense.Helpers
                     var obj = GetWmiObject();
                     if (obj == null) return -1;
 
-                    var inParams = _cachedGetGamingSysInfoParams ??= obj.GetMethodParameters(AcerWmi.GamingMethods.GetSystemInfo);
+                    var inParams = _cachedGetGamingSysInfoParams ??= GetWmiMethodParameters(obj, AcerWmi.GamingMethods.GetSystemInfo);
                     return ReadSensor(ref obj, inParams, sensorId);
                 }
                 catch
@@ -487,8 +490,9 @@ namespace PreySense.Helpers
             long started = Stopwatch.GetTimestamp();
             try
             {
-                inParams["gmInput"] = (ulong)(0x0001 | (sensorId << 8));
-                using var outParams = obj.InvokeMethod(AcerWmi.GamingMethods.GetSystemInfo, inParams, null);
+                ulong payload = 0x0001 | (sensorId << 8);
+                inParams["gmInput"] = payload;
+                using var outParams = InvokeWmi(obj, AcerWmi.GamingMethods.GetSystemInfo, inParams, payload);
                 var raw = (ulong)outParams["gmOutput"];
                 if ((raw & 0xFF) == 0) return (int)((raw >> 8) & 0xFFFF);
                 AppLogger.Error($"EC sensor 0x{sensorId:X} failed: firmware returned 0x{raw:X}.");
@@ -509,19 +513,25 @@ namespace PreySense.Helpers
         }
 
 
-        public bool SetPowerMode(byte mode)
+        public bool SetPowerMode(byte mode) => ApplyPowerMode(mode, onlyIfChanged: false);
+
+        public bool EnsurePowerMode(byte mode) => ApplyPowerMode(mode, onlyIfChanged: true);
+
+        private bool ApplyPowerMode(byte mode, bool onlyIfChanged)
         {
-            ulong payload = (ulong)0x0B | ((ulong)mode << 8);
-            AppLogger.Log($"[SetPowerMode-Diag] START: Requesting mode 0x{mode:X2} (Payload: 0x{payload:X8})");
-
-            var (success, rawOutput) = SendCommand(AcerWmi.GamingMethods.SetMiscSetting, payload);
-            AppLogger.Log($"[SetPowerMode-Diag] SendCommand(SetGamingMiscSetting): success={success}, rawOutput=0x{rawOutput:X}");
-            if (!success)
-                return false;
-
             lock (_lock)
             {
-                _lastSetFanMode = -1;
+                if (!onlyIfChanged || Phn16_73EcTelemetry.ReadOperatingModeForThisMachine() != mode)
+                {
+                    ulong payload = 0x0Bul | ((ulong)mode << 8);
+                    AppLogger.Log($"[SetPowerMode-Diag] START: Requesting mode 0x{mode:X2} (Payload: 0x{payload:X8})");
+
+                    var (success, rawOutput) = SendCommand(AcerWmi.GamingMethods.SetMiscSetting, payload);
+                    AppLogger.Log($"[SetPowerMode-Diag] SendCommand(SetGamingMiscSetting): success={success}, rawOutput=0x{rawOutput:X}");
+                    if (!success) return false;
+                    _lastSetFanMode = -1;
+                    _confirmPowerModeOverWmi = true;
+                }
                 if (IsKnownOperatingMode(mode))
                     _lastKnownPowerMode = mode;
             }
@@ -531,14 +541,19 @@ namespace PreySense.Helpers
 
         public bool TryGetPowerProfile(out byte mode)
         {
-            if (TryGetPowerProfileWmi(out mode))
-            {
-                lock (_lock) { _lastKnownPowerMode = mode; }
-                return true;
-            }
-
             lock (_lock)
             {
+                if (!_confirmPowerModeOverWmi && Phn16_73EcTelemetry.ReadOperatingModeForThisMachine() is byte ecMode)
+                {
+                    _lastKnownPowerMode = mode = ecMode;
+                    return true;
+                }
+                if (TryGetPowerProfileWmi(out mode))
+                {
+                    _lastKnownPowerMode = mode;
+                    _confirmPowerModeOverWmi = false;
+                    return true;
+                }
                 if (_lastKnownPowerMode is byte known)
                 {
                     mode = known;
@@ -609,7 +624,7 @@ namespace PreySense.Helpers
                     {
                         if (_cachedApgeSetParams == null)
                         {
-                            _cachedApgeSetParams = obj.GetMethodParameters(method);
+                            _cachedApgeSetParams = GetWmiMethodParameters(obj, method);
                             _cachedApgeSetParamName = "uiInput";
                             foreach (var prop in _cachedApgeSetParams.Properties.Cast<PropertyData>())
                             {
@@ -624,7 +639,7 @@ namespace PreySense.Helpers
                     {
                         if (_cachedApgeGetParams == null)
                         {
-                            _cachedApgeGetParams = obj.GetMethodParameters(method);
+                            _cachedApgeGetParams = GetWmiMethodParameters(obj, method);
                             _cachedApgeGetParamName = "uiInput";
                             foreach (var prop in _cachedApgeGetParams.Properties.Cast<PropertyData>())
                             {
@@ -637,7 +652,7 @@ namespace PreySense.Helpers
                     }
 
                     inParams[paramName] = input;
-                    using var outParams = obj.InvokeMethod(method, inParams, null);
+                    using var outParams = InvokeWmi(obj, method, inParams, input);
                     string outName = "uiOutput";
                     foreach (var prop in outParams.Properties.Cast<PropertyData>())
                     {
@@ -693,13 +708,21 @@ namespace PreySense.Helpers
 
         private void ApplyHardwareTimeoutSeconds(int seconds)
         {
-            ulong val = seconds > 0 ? (((ulong)seconds << 40) | 0x088402ul) : 0x88402ul;
-            bool wmiApplied = SendApgeCommand(AcerWmi.ApgeMethods.SetFunction, val).HasValue;
+            bool timeoutStored;
+            lock (_lock)
+            {
+                timeoutStored = Phn16_73EcTelemetry.ReadKeyboardBacklightTimeoutForThisMachine() == seconds;
+                if (!timeoutStored)
+                {
+                    ulong payload = ((ulong)seconds << 40) | 0x88402ul;
+                    timeoutStored = SendApgeCommand(AcerWmi.ApgeMethods.SetFunction, payload).HasValue;
+                }
+            }
             // Acer's services arm the EC countdown through the EC HID channel; the APGe value alone
             // is stored but never turns off ENE-lit keyboards such as the PHN16-73.
             int brightnessToSend = ResolveTimeoutBrightness();
             bool hidApplied = TrySetEcHidKeyboardTimeout(seconds, brightnessToSend);
-            if (!wmiApplied && !hidApplied)
+            if (!timeoutStored && !hidApplied)
                 throw new InvalidOperationException("Acer firmware setting could not be applied.");
             AppLogger.Log($"Keyboard LED backlight timeout: {(seconds > 0 ? $"{seconds}s" : "Always On (Disabled)")}");
         }
@@ -755,6 +778,9 @@ namespace PreySense.Helpers
             return DecodeUsbChargingLevel(status);
         }
 
+        public int GetUsbChargingLevelForRestore() =>
+            Phn16_73EcTelemetry.ReadUsbChargingLevelForThisMachine() ?? GetUsbChargingLevel();
+
         internal static int DecodeUsbChargingLevel(ulong? status)
         {
             if (!status.HasValue) return -1;
@@ -786,12 +812,44 @@ namespace PreySense.Helpers
             AppLogger.Log($"USB power-off charging cutoff: {percent}%");
         }
 
+        private static int? ReadBatteryHealthMode(ManagementObject battery)
+        {
+            try
+            {
+                const string method = AcerWmi.BatteryMethods.GetHealthControlStatus;
+                using var input = GetWmiMethodParameters(battery, method);
+                input["uBatteryNo"] = (byte)1;
+                input["uFunctionQuery"] = (byte)1;
+                input["uReserved"] = new byte[] { 0, 0 };
+
+                using var output = InvokeWmi(battery, method, input,
+                    fields: "uBatteryNo=1;uFunctionQuery=1;uReserved=0000");
+                return output["uFunctionList"] is byte functions
+                    ? DecodeBatteryHealthMode(functions, output["uReturn"] as byte[], output["uFunctionStatus"] as byte[])
+                    : null;
+            }
+            catch (Exception ex)
+            {
+                // Older firmware may expose only the setter.
+                AppLogger.Log($"Battery charge limit readback failed: {ex.Message}");
+                return null;
+            }
+        }
+
+        internal static int? DecodeBatteryHealthMode(byte functions, byte[]? returnCode, byte[]? status) =>
+            (functions & 1) != 0 && returnCode is [0, 0] && status is [0 or 1, _, _, _, _]
+                ? status[0] : null;
+
         public bool SetBatteryMode(int mode)
         {
             lock (_lock)
             {
                 try
                 {
+                    byte normalizedMode = (byte)(mode == 1 ? 1 : 0);
+                    if (Phn16_73EcTelemetry.ReadBatteryHealthModeForThisMachine() == normalizedMode)
+                        return true;
+
                     var obj = GetBatteryObject();
                     if (obj == null)
                     {
@@ -799,14 +857,17 @@ namespace PreySense.Helpers
                         return false;
                     }
 
-                    byte normalizedMode = (byte)(mode == 1 ? 1 : 0);
-                    using var inParams = obj.GetMethodParameters(AcerWmi.BatteryMethods.SetHealthControl);
+                    if (ReadBatteryHealthMode(obj) == normalizedMode)
+                        return true;
+
+                    using var inParams = GetWmiMethodParameters(obj, AcerWmi.BatteryMethods.SetHealthControl);
                     inParams["uBatteryNo"] = (byte)1;
                     inParams["uFunctionMask"] = (byte)1;
                     inParams["uFunctionStatus"] = normalizedMode; // 1 = Limited, 0 = Full
                     inParams["uReservedIn"] = new byte[] { 0, 0, 0, 0, 0 };
                     
-                    using var outParams = obj.InvokeMethod(AcerWmi.BatteryMethods.SetHealthControl, inParams, null);
+                    using var outParams = InvokeWmi(obj, AcerWmi.BatteryMethods.SetHealthControl, inParams,
+                        fields: $"uBatteryNo=1;uFunctionMask=1;uFunctionStatus={normalizedMode};uReservedIn=0000000000");
                     return true;
                 }
                 catch (Exception ex)
@@ -826,6 +887,24 @@ namespace PreySense.Helpers
 
         public bool TryGetLcdOverdrive(out bool enabled) =>
             new LcdOverdriveControl(SendCommand).TryGet(out enabled);
+
+        public bool TryGetLcdOverdriveForRestore(out bool enabled)
+        {
+            try
+            {
+                using var trace = CallTrace?.Start("ReadOverdriveUefi");
+                if (Phn16_73EcTelemetry.ReadLcdOverdriveForThisMachine() is bool detected)
+                {
+                    enabled = detected;
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Could not read the Acer overdrive UEFI variable: {ex.Message}");
+            }
+            return TryGetLcdOverdrive(out enabled);
+        }
 
         #region Direct Hardware & WMI First Control
 

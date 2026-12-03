@@ -296,6 +296,27 @@ public class LatestBackgroundWorkerTests
     }
 
     [TestMethod]
+    public void StartupLightingWritesTheTimeoutAfterTheLightingAndKeepsExplicitEdits()
+    {
+        var hardware = DispatchProxy.Create<IHardwareService, LightingHardwareProxy>();
+        var recorder = (LightingHardwareProxy)hardware;
+        var vm = CreateLightingViewModel(hardware);
+        var startup = new MainViewModel.LightingRequest(new() { BacklightTimeoutSeconds = 20 }, new(),
+            MainViewModel.LightingWork.Startup | MainViewModel.LightingWork.Keyboard | MainViewModel.LightingWork.Cover);
+        var timeout = startup with { Work = MainViewModel.LightingWork.Timeout };
+
+        vm.ApplyLightingRequest(startup);
+        Assert.AreEqual(1, recorder.Calls.Count(call => call.Name == "SetRgbAllZones"));
+        Assert.AreEqual(0, recorder.Calls.Count(call => call.Name == "SetKbdBacklightTimeoutSeconds"));
+        vm.ApplyLightingRequest(timeout);
+        Assert.AreEqual(20, recorder.Calls.Single(call => call.Name == "SetKbdBacklightTimeoutSeconds").Arguments[0]);
+
+        var merged = MainViewModel.MergeLightingRequests(startup, timeout);
+        Assert.IsFalse(merged.Work.HasFlag(MainViewModel.LightingWork.Startup));
+        Assert.IsTrue(merged.Work.HasFlag(MainViewModel.LightingWork.Timeout));
+    }
+
+    [TestMethod]
     [DoNotParallelize]
     public void IdleDimmedLighting_DoesNotPersistZeroBrightness()
     {

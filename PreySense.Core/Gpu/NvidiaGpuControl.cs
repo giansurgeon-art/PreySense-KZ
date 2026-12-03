@@ -223,7 +223,9 @@ namespace PreySense.Gpu
             int? ActiveClockMhz = null);
 
         /// <summary>One power-state decision for the entire shared GPU sampling batch.</summary>
-        public Metrics ReadMetrics(TelemetryMetrics requested)
+        public Metrics ReadMetrics(TelemetryMetrics requested) => ReadMetrics(requested, null);
+
+        public Metrics ReadMetrics(TelemetryMetrics requested, Func<int?>? readTemperature)
         {
             bool Wants(TelemetryMetrics metric) => (requested & metric) != 0;
             if (!Wants(TelemetryMetrics.Gpu)) return default;
@@ -245,7 +247,7 @@ namespace PreySense.Gpu
                 NvmlHelper.Shutdown();
                 return default;
             }
-            var temperature = Wants(TelemetryMetrics.GpuTemperature) ? ReadAwakeTemperature() : null;
+            var temperature = Wants(TelemetryMetrics.GpuTemperature) ? readTemperature?.Invoke() ?? ReadAwakeTemperature() : null;
             if ((requested & ~TelemetryMetrics.GpuTemperature) == 0)
                 return new Metrics(true, temperature, null, null, null, null, null, null, null);
             var activeClock = Wants(TelemetryMetrics.GpuActiveClock) ? GetGpuActiveClock(true) : null;

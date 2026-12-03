@@ -22,7 +22,7 @@ public partial class MainViewModel
             var cached = store?.GetCurrent().Display;
             var state = await Task.Run(() =>
             {
-                bool available = _hw.TryGetLcdOverdrive(out bool actual);
+                bool available = _hw.TryGetLcdOverdriveForRestore(out bool actual);
                 if (available && cached?.LcdOverdriveSupported == true && actual != cached.LcdOverdriveEnabled)
                 {
                     if (_hw.SetLcdOverdrive(cached.LcdOverdriveEnabled))

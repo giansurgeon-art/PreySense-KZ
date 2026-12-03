@@ -5,6 +5,40 @@ namespace PreySense.Tests;
 [TestClass]
 public class FanCurveFollowerTests
 {
+    [TestMethod]
+    public void SmallDutyChangesWaitIndependentlyAndSendTheLatestRequestAfterThirtySeconds()
+    {
+        var follower = new FanCurveFollower();
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(50, 50, null, null, 1_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(54, 53, 50, 50, 2_000));
+        Assert.AreEqual((55, 50), follower.SelectDutyForWrite(55, 54, 50, 50, 3_000));
+        Assert.AreEqual((55, 50), follower.SelectDutyForWrite(55, 52, 55, 50, 32_000));
+        Assert.AreEqual((55, 52), follower.SelectDutyForWrite(55, 52, 55, 50, 32_001));
+        Assert.AreEqual((55, 52), follower.SelectDutyForWrite(55, 51, 55, 52, 32_002));
+    }
+
+    [TestMethod]
+    [DataRow(1, 0)]
+    [DataRow(99, 100)]
+    [DataRow(50, 45)]
+    [DataRow(50, 55)]
+    public void EndpointsAndChangesOfAtLeastFivePointsAreImmediate(int applied, int requested)
+    {
+        var follower = new FanCurveFollower();
+        Assert.AreEqual((requested, applied), follower.SelectDutyForWrite(requested, applied, applied, applied, 1_000));
+    }
+
+    [TestMethod]
+    public void MatchingTheAppliedDutyAndResettingTheProfileClearPendingTime()
+    {
+        var follower = new FanCurveFollower();
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(51, 51, 50, 50, 1_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(50, 51, 50, 50, 2_000));
+        Assert.AreEqual((50, 51), follower.SelectDutyForWrite(51, 51, 50, 50, 32_000));
+        follower.Reset();
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(51, 51, 50, 50, 63_000));
+    }
+
     private static List<FanCurvePoint> P(params (int C, int D)[] points) =>
         points.Select(point => new FanCurvePoint(point.C, point.D)).ToList();
 

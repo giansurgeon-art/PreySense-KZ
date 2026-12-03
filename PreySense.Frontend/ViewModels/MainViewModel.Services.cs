@@ -94,7 +94,7 @@ namespace PreySense.Frontend.ViewModels
         [RelayCommand]
         public async Task ToggleBatteryLimitAsync()
         {
-            if (_disposed) return;
+            if (!await TryEnterModeSwitchGateAsync()) return;
             bool enabled = !IsBatteryLimitEnabled;
             try
             {
@@ -106,6 +106,7 @@ namespace PreySense.Frontend.ViewModels
                 DiagnosticMessage = enabled ? "Battery Care Limit Active (80%)" : "Battery Charge Limit Disabled (100%)";
             }
             catch (Exception ex) { DiagnosticMessage = $"Battery limit update failed: {ex.Message}"; }
+            finally { ExitModeSwitchGate(); }
         }
 
     }

@@ -8,7 +8,7 @@ namespace PreySense.Frontend.ViewModels;
 public partial class MainViewModel
 {
     [Flags]
-    internal enum LightingWork { None = 0, Keyboard = 1, Cover = 2, Save = 4, Brightness = 8, Frame = 16, Timeout = 32 }
+    internal enum LightingWork { None = 0, Keyboard = 1, Cover = 2, Save = 4, Brightness = 8, Frame = 16, Timeout = 32, Startup = 64 }
     internal sealed record LightingRequest(KeyboardLightingConfig Keyboard, CoverLightingConfig Cover, LightingWork Work,
         int? SavedKeyboardBrightness = null);
 
@@ -17,7 +17,11 @@ public partial class MainViewModel
         // Animation samples are transient: they must never replace or inherit a settings save.
         if (latest.Work == LightingWork.Frame && pending.Work != LightingWork.Frame) return pending;
         if (pending.Work == LightingWork.Frame && latest.Work != LightingWork.Frame) return latest;
-        return latest with { Work = pending.Work | latest.Work };
+        var work = pending.Work | latest.Work;
+        // An ordinary edit merged with startup still owns its usual timeout handling.
+        if (!pending.Work.HasFlag(LightingWork.Startup) || !latest.Work.HasFlag(LightingWork.Startup))
+            work &= ~LightingWork.Startup;
+        return latest with { Work = work };
     }
     private readonly LatestBackgroundWorker<LightingRequest> _lightingWorker;
 
@@ -85,6 +89,7 @@ public partial class MainViewModel
         byte brightness = (byte)Math.Clamp(keyboardMode ? sharedLighting.ModeBrightness : keyboard.Brightness, 0, 100);
         bool fullKeyboard = request.Work.HasFlag(LightingWork.Keyboard);
         bool brightnessOnly = request.Work.HasFlag(LightingWork.Brightness);
+        bool startup = request.Work.HasFlag(LightingWork.Startup);
         if (fullKeyboard)
         {
             bool isMode = keyboard.EffectTag.Equals("MODE", StringComparison.OrdinalIgnoreCase)
@@ -167,12 +172,12 @@ public partial class MainViewModel
                 ToHidLogoSpeed(cover.SyncWithKeyboard ? keyboard.Speed : cover.Speed), coverEnabled);
         }
         // Mode Key frame sync must run even when Cover sync is off (idle-off included).
-        bool wroteModeKey = (fullKeyboard || brightnessOnly || dynFrame)
+        bool wroteModeKey = !startup && (fullKeyboard || brightnessOnly || dynFrame)
             && AnyModeKeySyncWithKeyboard() && ApplySyncedModeKeyDevices(keyboard);
         // The keyboard and synced accessories can share a controller. Restore the
         // timeout after their lighting writes so the configured idle duration wins.
-        if (fullKeyboard || request.Work.HasFlag(LightingWork.Timeout)
-            || (explicitCoverWrite && wroteCover) || (brightnessOnly && (wroteCover || wroteModeKey)))
+        if (request.Work.HasFlag(LightingWork.Timeout) || (!startup &&
+            (fullKeyboard || (explicitCoverWrite && wroteCover) || (brightnessOnly && (wroteCover || wroteModeKey)))))
             TryApplyLightingTimeout(keyboard.BacklightTimeoutSeconds);
         if (request.Work.HasFlag(LightingWork.Save))
         {

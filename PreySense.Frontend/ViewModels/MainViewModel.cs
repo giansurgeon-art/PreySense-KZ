@@ -146,8 +146,6 @@ namespace PreySense.Frontend.ViewModels
 
             UpdateFanDemand();
 
-            _ = RefreshStartupPreferenceAsync();
-
             PreySense.Core.Configuration.PreySenseConfig? initialConfig = null;
             try
             {
@@ -205,12 +203,11 @@ namespace PreySense.Frontend.ViewModels
             TauSeconds = TauForMode(ActivePowerMode);
 
             _ = InitializeTuningAndSessionAsync();
-            _ = InitializeLcdOverdriveAsync(_hw is MockHardwareService
-                ? null : PreySense.Core.Configuration.ConfigurationService.Instance);
             if (_hw is MockHardwareService)
+            {
+                _ = InitializeLcdOverdriveAsync();
                 InitializeMockHardwareDiscovery();
-            else
-                _ = InitializeHardwareDiscoveryAsync();
+            }
         }
 
         private void InitializeMockHardwareDiscovery()
@@ -305,6 +302,8 @@ namespace PreySense.Frontend.ViewModels
         public void Dispose()
         {
             if (_disposed) return;
+            _startupRestoreCancellation.Cancel();
+            _startupRestoreCancellation.Dispose();
             // Save before the disposed guard suppresses persistence; lighting is drained below.
             StopGameMode();
             PersistSessionSettings(includeLighting: false);

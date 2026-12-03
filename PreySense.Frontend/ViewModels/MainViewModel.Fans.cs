@@ -18,6 +18,7 @@ public partial class MainViewModel
     private bool _sentMaxFanMode, _fanOverrideActive, _autoFanModeApplied, _fanWriteFailed;
     private long _fanModeSettlesAt;
     private bool _fanSnapshotsSubscribed;
+    private bool _startupFanTargetsPending;
     private FanControllerState _fanControllerState;
 
     /// <summary>Returns cached software diagnostics without making hardware calls.</summary>
@@ -201,6 +202,7 @@ public partial class MainViewModel
         _sentMaxFanMode = false;
         _fanWriteFailed = false;
         _autoFanModeApplied = false;
+        _startupFanTargetsPending = false;
         _fanControllerState = FanControllerState.Inactive;
         // Keep override ownership until hardware successfully returns to Auto.
     }
@@ -261,7 +263,7 @@ public partial class MainViewModel
                 _fanControllerState = FanControllerState.ManualDuty;
                 if (_sentCpuFan == manualCpu && _sentGpuFan == manualGpu) return;
                 _fanOverrideActive = true;
-                if (_hw.SetFanSpeeds((byte)manualCpu, (byte)manualGpu))
+                if (SendFanTargets(manualCpu, manualGpu))
                 {
                     _sentCpuFan = manualCpu; _sentGpuFan = manualGpu;
                     _fanOverrideActive = true;
@@ -271,7 +273,8 @@ public partial class MainViewModel
                 return;
             }
             bool valid = FanCurveProfile.ValidTemperatures(telemetry.CpuTemp, telemetry.GpuTemp);
-            if (Environment.TickCount64 < _fanModeSettlesAt)
+            long now = Environment.TickCount64;
+            if (now < _fanModeSettlesAt)
             {
                 _fanControllerState = FanControllerState.Settling;
                 return;
@@ -282,12 +285,13 @@ public partial class MainViewModel
                 return;
             }
             int gpuTemp = telemetry.GpuTemp is > 0 and <= 125 ? telemetry.GpuTemp : 0;
-            var (cpu, gpu, _) = _fanFollower.EvaluateProfile(
-                telemetry.CpuTemp, gpuTemp, _runningFanProfile);
+            var (cpuRequested, gpuRequested, _) = _fanFollower.EvaluateProfile(
+                telemetry.CpuTemp, gpuTemp, _runningFanProfile, now);
+            var (cpu, gpu) = _fanFollower.SelectDutyForWrite(cpuRequested, gpuRequested, _sentCpuFan, _sentGpuFan, now);
             _fanControllerState = FanControllerState.Following;
             if (_sentCpuFan == cpu && _sentGpuFan == gpu) return;
             _fanOverrideActive = true;
-            if (_hw.SetFanSpeeds((byte)cpu, (byte)gpu))
+            if (SendFanTargets(cpu, gpu))
             {
                 _sentCpuFan = cpu; _sentGpuFan = gpu;
                 _fanOverrideActive = true;
@@ -296,6 +300,14 @@ public partial class MainViewModel
             else FanWriteFailed();
         }
     }
+
+    private bool SendFanTargets(int cpu, int gpu)
+    {
+        if (!_startupFanTargetsPending) return _hw.SetFanSpeeds((byte)cpu, (byte)gpu);
+        _startupFanTargetsPending = false;
+        return _hw.SetStartupFanSpeeds((byte)cpu, (byte)gpu);
+    }
+
     private void FanWriteFailed()
     {
         _fanWriteFailed = true;
@@ -305,21 +317,25 @@ public partial class MainViewModel
         _sentMaxFanMode = false;
         _dispatcher.InvokeAsync(() => DiagnosticMessage = "Fan update failed. Apply fan settings again to resume.");
     }
-    private void RestoreFanMode()
+    private void RestoreFanMode() => RestoreFanModeForConfirmedMode(null);
+
+    private byte? RestoreFanModeForConfirmedMode(byte? confirmedMode, bool isStartup = false)
     {
         lock (_fanControlGate)
         {
             ResetFanFollower();
-            if (!_hw.TryGetPowerMode(out byte mode))
+            byte mode = confirmedMode.GetValueOrDefault();
+            if (!confirmedMode.HasValue && !_hw.TryGetPowerMode(out mode))
             {
                 _fanWriteFailed = true;
                 _fanControllerState = FanControllerState.WriteFailed;
                 UpdateFanDemand();
-                return;
+                return null;
             }
             _runningFanProfile = FanCurveStorage.Load(mode);
             _runningFanProfile.UseSlider = FanCustomUseSlider;
             _runningFanProfileMode = mode;
+            _startupFanTargetsPending = isStartup && _runningFanProfile.ControlMode == FanControlMode.Custom;
             _hw.InvalidateFanTargets();
             _fanModeSettlesAt = Environment.TickCount64 + 3000;
             _fanControllerState = _runningFanProfile.ControlMode == FanControlMode.Custom
@@ -329,10 +345,11 @@ public partial class MainViewModel
             {
                 UpdateFanDemand();
                 ProcessFanCurves(default);
-                return;
+                return mode;
             }
             UpdateFanDemand();
             // Custom fan control waits for the next shared sample.
+            return mode;
         }
     }
 

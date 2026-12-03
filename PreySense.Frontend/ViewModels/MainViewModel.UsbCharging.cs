@@ -19,8 +19,11 @@ public partial class MainViewModel
         if (percent is not (0 or 10 or 20 or 30) || _usbChargingBusy || percent == _usbChargingCutoffPercent) return;
         _usbChargingBusy = true;
         OnPropertyChanged(nameof(CanChangeUsbCharging));
+        bool gateHeld = false;
         try
         {
+            if (!await TryEnterModeSwitchGateAsync()) return;
+            gateHeld = true;
             await Task.Run(() =>
             {
                 ApplyUsbChargingCutoff(percent);
@@ -36,19 +39,23 @@ public partial class MainViewModel
         }
         finally
         {
+            if (gateHeld) ExitModeSwitchGate();
             _usbChargingBusy = false;
             OnPropertyChanged(nameof(UsbChargingCutoffPercent));
             OnPropertyChanged(nameof(CanChangeUsbCharging));
         }
     }
 
-    private void ApplyUsbChargingCutoff(int percent)
+    private void ApplyUsbChargingCutoff(int percent, bool onlyIfChanged = false)
     {
         try
         {
-            _hw.SetUsbChargingLevel(percent);
-            if (_hw.GetUsbChargingLevel() != percent)
-                throw new InvalidOperationException("USB power-off charging readback failed.");
+            if (!onlyIfChanged || _hw.GetUsbChargingLevelForRestore() != percent)
+            {
+                _hw.SetUsbChargingLevel(percent);
+                if (_hw.GetUsbChargingLevel() != percent)
+                    throw new InvalidOperationException("USB power-off charging readback failed.");
+            }
             SetUsbChargingStatus(string.Empty);
         }
         catch

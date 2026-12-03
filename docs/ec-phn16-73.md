@@ -98,3 +98,44 @@ maximum (~6320 CPU / ~6070 GPU, every mode), and in between RPM ≈ own + (max �
   6323 CPU / 6073 GPU on this model). The fan runs at least that fast.
 - Upstream's absolute EC fan tables (PHN16S-71 EC 1.08) have no visible equivalent here; finding one would need
   the EC firmware itself, which is out of scope.
+
+## Startup settings verified against WMI
+
+Two runs on the PHN16-73 with BIOS V1.28 sampled the same 4 KB window while switching Acer settings through WMI.
+The offsets below are relative to `0xFE800000`.
+
+| Setting | Window offsets | Result |
+| --- | --- | --- |
+| Acer operating mode | `0x554`, `0xAF4` | The five `FANM` values 0–4 map to WMI modes 5, 4, 1, 0, 6. `0xAF4` holds the WMI value. Both fields agreed with WMI in 30 reads. |
+| USB power-off charging | `0x564` bit 7, `0x5D2` | The bit is set when charging is enabled. The cutoff byte holds 10, 20 or 30 percent and retains its value when disabled. The decoded setting agreed with WMI in 51 reads. |
+| Fan control mode and request | `0xAF0`–`0xAF2`, `0x549`–`0x54A` | Bits 0–1 and 2–3 of `0xAF0` are the CPU and GPU modes, with 1 for Auto, 2 for Max and 3 for Custom. `0xAF1` and `0xAF2` hold the last requested percentages. WMI agreed in 33 reads, including mixed modes. A Custom request is considered applied when it agrees with `EFN1` or `EFN2` for that fan. |
+| LCD overdrive | `0x563` bit 2 (`ODST`) | The bit stayed set during tests with overdrive off and on, disagreeing with WMI in 18 of 39 reads. Other candidate bytes failed repeated toggles or varied while the setting was held. The separate startup read uses the [verified UEFI variable](lcd_overdrive.md#phn16-73-with-bios-v128). |
+
+PreySense uses the verified setting reads on this model, board and BIOS version. It uses WMI when an EC read is
+unavailable or fails validation, and when a setting needs to change.
+
+## Activating the Custom fan curve at startup
+
+On BIOS V1.28, the OEM `SetGamingFanBehavior` handler loads the cached CPU and GPU requests from `0xAF1` and
+`0xAF2` when it enters Custom. With both fans in Auto (`0xAF0 = 0x05`), these cached bytes can be set without
+changing the applied requests. The firmware command then switches both fans to Custom and applies the two staged
+requests. Tests with pairs 78/35, 35/78 and 50/44 confirmed the mode and both applied requests in the EC immediately
+and agreed with WMI readback after settling. A later speed update was accepted for each fan while Custom was active.
+
+PreySense uses this path only for the initial Custom request on the verified model, board and BIOS when both fans
+report Auto. After the OEM command, it verifies Custom and both applied requests. Other starting states and failed
+verification use the standard WMI control. The ongoing curve and the return to Auto on exit use their existing paths.
+
+### Activation alternatives checked on BIOS V1.28
+
+Writing the mode mirror `0xAF0` after staging the percentages made `GetGamingFanBehavior` report Custom.
+In two seven-second holds, `EFN1` and `EFN2` kept their previous values and both fans continued to slow down
+in Auto. The OEM command applied both staged requests immediately, and both fans accelerated. The mode mirror
+is therefore insufficient to confirm activation by itself.
+
+The loaded `ACRPRDCT` SSDT routes `SetGamingFanBehavior` through `WSMI`, so evaluating the corresponding ACPI
+method directly still enters SMM. The generic fan `_FSL` methods in the loaded thermal SSDT depend on
+`H_EC.DPTF.FNSL`, which has no implementation in the loaded firmware tables. The remaining OEM handler sends
+multiple commands and data values through an EC channel also used by ACPI for other platform functions. A raw
+port replay has no verified way to serialize that transaction with those callers. The verified startup path retains
+the OEM activation command.

@@ -69,12 +69,13 @@ public partial class MainViewModel
         }
     }
 
-    private async Task RestoreExtendedLightingAfterAsync(Task keyboardStartup)
+    private async Task RestoreExtendedLightingAfterAsync(Task keyboardStartup, bool startup = false)
     {
         try
         {
             await keyboardStartup.ConfigureAwait(false);
-            if (_disposed || _hw is not IExtendedLightingHardware hardware) return;
+            if (_disposed || (startup && _startupRestoreCancellation.IsCancellationRequested)
+                || _hw is not IExtendedLightingHardware hardware) return;
             bool wroteSharedHid = await Task.Run(() =>
             {
                 var devices = hardware.DiscoverLightingDevices();
@@ -99,6 +100,8 @@ public partial class MainViewModel
                             };
                         try
                         {
+                            if (startup && settings.SyncWithKeyboard && device.Kind.Equals("Hotkey", StringComparison.OrdinalIgnoreCase))
+                                settings = BuildSyncedModeKeySettings(lighting.Keyboard, settings);
                             hardware.ApplyLightingDevice(device.Id, ModeKeyLighting.ResolveForApply(settings, ActivePowerMode, lighting.PowerModeColors, lighting.ModeBrightness));
                             wroteAcerHid |= IsAcerHidLightingDevice(device.Id);
                         }
@@ -107,11 +110,19 @@ public partial class MainViewModel
                     return wroteAcerHid && useLegacyEditors && HasFourZoneKeyboard(devices);
                 }
             }).ConfigureAwait(false);
-            if (wroteSharedHid) await QueueLighting(LightingWork.Timeout).ConfigureAwait(false);
+            if (wroteSharedHid && !startup) await QueueLighting(LightingWork.Timeout).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             AppLogger.Error($"Could not restore saved device lighting: {ex}");
+        }
+        finally
+        {
+            if (startup && !_disposed && !_startupRestoreCancellation.IsCancellationRequested)
+            {
+                try { await QueueLighting(LightingWork.Timeout).ConfigureAwait(false); }
+                catch (Exception ex) { AppLogger.Error($"Could not restore saved keyboard timeout: {ex}"); }
+            }
         }
     }
 

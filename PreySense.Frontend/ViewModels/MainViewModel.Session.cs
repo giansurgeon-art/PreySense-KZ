@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using PreySense.Core.Driver;
@@ -17,6 +18,7 @@ namespace PreySense.Frontend.ViewModels
         private bool _sessionHooksAttached;
         private bool _isRestoringSession;
         private readonly TaskCompletionSource _applicationReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly CancellationTokenSource _startupRestoreCancellation = new();
         internal void NotifyApplicationReady() => _applicationReady.TrySetResult();
 
         private void AttachSessionLifecycleHooks()
@@ -165,27 +167,55 @@ namespace PreySense.Frontend.ViewModels
             if (_disposed) return;
             _ = ApplyStartupLightingAsync();
             await _dispatcher.InvokeAsync(InitializeGameMode);
-            if (_disposed)
-                return;
-            int batteryLimit = IsBatteryLimitEnabled ? 1 : 0;
+            if (_disposed || _hw is MockHardwareService) return;
+            _ = RestoreDeferredStartupSettingsAsync(_startupRestoreCancellation.Token);
+        }
 
-            await Task.Run(() =>
+        private async Task RestoreDeferredStartupSettingsAsync(CancellationToken token)
+        {
+            try
             {
-                try { batteryLimit = _hw.GetBatteryChargeLimit(); } catch { }
-            });
+                await Task.Delay(TimeSpan.FromSeconds(6), token);
+                if (_disposed || token.IsCancellationRequested) return;
+                _ = RefreshStartupPreferenceAsync();
+                await RunStartupSettingAsync(async () =>
+                {
+                    await InitializeHardwareDiscoveryAsync();
+                    await InitializeLcdOverdriveAsync(PreySense.Core.Configuration.ConfigurationService.Instance);
+                });
 
-            if (_disposed)
-                return;
+                await Task.Delay(TimeSpan.FromSeconds(5), token);
+                await RunStartupSettingAsync(() =>
+                {
+                    if (_currentPowerSource == PowerSourceKind.Unknown) return Task.CompletedTask;
+                    int chargeLimit = IsBatteryLimitEnabled ? 1 : 0;
+                    return Task.Run(() => _hw.SetBatteryChargeLimit(chargeLimit), token);
+                });
 
-            await _dispatcher.InvokeAsync(() =>
+                await Task.Delay(TimeSpan.FromSeconds(4), token);
+                await RunStartupSettingAsync(() =>
+                {
+                    if (_currentPowerSource == PowerSourceKind.Unknown) return Task.CompletedTask;
+                    int cutoff = _usbChargingCutoffPercent;
+                    return Task.Run(() => ApplyUsbChargingCutoff(cutoff, onlyIfChanged: true), token);
+                });
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+
+            async Task RunStartupSettingAsync(Func<Task> apply)
             {
-                if (_disposed)
-                    return;
-
-                IsBatteryLimitEnabled = batteryLimit == 1;
-            });
-
-            TriggerDisplayStateRefresh();
+                if (!await TryEnterModeSwitchGateAsync()) return;
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    await apply();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    AppLogger.Error($"Deferred startup setting failed: {ex.Message}");
+                }
+                finally { ExitModeSwitchGate(); }
+            }
         }
 
         public async Task RestoreSessionSettingsAsync(string reason)
@@ -200,6 +230,7 @@ namespace PreySense.Frontend.ViewModels
                 gateHeld = true;
                 _isRestoringSession = true;
                 AppLogger.Log($"Restoring PreySense session settings ({reason}).");
+                bool isStartup = string.Equals(reason, "startup", StringComparison.OrdinalIgnoreCase);
                 byte mode = ActivePowerMode;
                 PowerSourceKind source = PowerSourceKind.Unknown;
                 string restoreWarning = string.Empty;
@@ -222,14 +253,12 @@ namespace PreySense.Frontend.ViewModels
                         ? ProfileManager.BatterySourceProfileModeOrDefault(BatteryPowerModeIndex)
                         : ProfileManager.SourceProfileMode(AcPowerModeIndex);
 
-                    bool isStartup = string.Equals(reason, "startup", StringComparison.OrdinalIgnoreCase);
-                    restoreWarning = ApplyPersistedHardwareSettings(mode, applyKbdTimeout: isStartup);
-                    if (_hw.TryGetPowerMode(out byte confirmedMode)) mode = confirmedMode;
+                    (mode, restoreWarning) = ApplyPersistedHardwareSettings(mode, isStartup);
                     if (isStartup)
                         ApplyStartupBatteryRefreshRate();
                 });
 
-                if (source != PowerSourceKind.Unknown && !string.Equals(reason, "startup", StringComparison.OrdinalIgnoreCase))
+                if (source != PowerSourceKind.Unknown && !isStartup)
                 {
                     await ApplySavedLightingAsync();
                     await Task.Run(() => _hw.SetKbdBacklightTimeoutSeconds(KbdTimeoutSeconds));
@@ -247,11 +276,11 @@ namespace PreySense.Frontend.ViewModels
                     UpdateModeName(mode);
                     NotifyModeSelectionsChanged();
                     if (source == PowerSourceKind.Unknown) { DiagnosticMessage = restoreWarning; return; }
-                    ScheduleHotkeyLightingRestoreAfterModeSwitch();
+                    if (!isStartup) ScheduleHotkeyLightingRestoreAfterModeSwitch();
                     bool onAc = source == PowerSourceKind.Ac;
                     _lastAcState = onAc;
                     ApplyAutoRefreshForPower(onAc);
-                    DiagnosticMessage = reason.Equals("startup", StringComparison.OrdinalIgnoreCase)
+                    DiagnosticMessage = isStartup
                         ? "Saved settings applied."
                         : "Saved settings reapplied after wake.";
                     if (!string.IsNullOrEmpty(restoreWarning))
@@ -278,28 +307,29 @@ namespace PreySense.Frontend.ViewModels
                 await _gameLaunchWatcher.RecheckForegroundAfterResumeAsync();
         }
 
-        private string ApplyPersistedHardwareSettings(byte? modeOverride = null, bool applyKbdTimeout = true)
+        private (byte Mode, string Warning) ApplyPersistedHardwareSettings(byte mode, bool isStartup)
         {
-            byte mode = modeOverride ?? ActivePowerMode;
             var failures = new System.Collections.Generic.List<string>();
-            var restored = RestoreSavedPowerMode(mode);
+            var restored = RestoreSavedPowerMode(mode, onlyIfModeChanged: isStartup);
             if (!restored.Success) failures.Add("Power profile: " + restored.Status);
-            if (_hw.TryGetPowerMode(out byte confirmedMode)) mode = confirmedMode;
+            bool modeConfirmed = _hw.TryGetPowerMode(out byte confirmedMode);
+            if (modeConfirmed) mode = confirmedMode;
             int tau = TauForMode(mode);
             if (_dispatcher == null || _dispatcher.CheckAccess()) TauSeconds = tau;
             else _ = _dispatcher.BeginInvoke(() => TauSeconds = tau);
             if (!ApplyCpuBoostForMode(mode)) failures.Add("CPU boost could not be applied by Windows");
-            RestoreFanMode();
+            mode = RestoreFanModeForConfirmedMode(modeConfirmed ? mode : null, isStartup) ?? mode;
 
-            _hw.SetBatteryChargeLimit(IsBatteryLimitEnabled ? 1 : 0);
-            try { ApplyUsbChargingCutoff(_usbChargingCutoffPercent); }
-            catch (Exception ex) { failures.Add(ex.Message); }
-            if (applyKbdTimeout)
-                _hw.SetKbdBacklightTimeoutSeconds(KbdTimeoutSeconds);
-            ApplyPersistedLcdOverdrive();
+            if (!isStartup)
+            {
+                _hw.SetBatteryChargeLimit(IsBatteryLimitEnabled ? 1 : 0);
+                try { ApplyUsbChargingCutoff(_usbChargingCutoffPercent); }
+                catch (Exception ex) { failures.Add(ex.Message); }
+                ApplyPersistedLcdOverdrive();
+            }
             string warning = string.Join("; ", failures);
             if (failures.Count > 0) AppLogger.Log("Settings restore partial: " + warning);
-            return warning;
+            return (mode, warning);
         }
 
         private void ApplyStartupBatteryRefreshRate()

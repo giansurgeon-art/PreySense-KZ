@@ -11,6 +11,9 @@ namespace PreySense.Mode;
 /// </summary>
 public sealed class FanRpmCalibration
 {
+    private const string Phn16_73Product = "Predator PHN16-73";
+    private const string Phn16_73Board = "Macan_ARX";
+
     public string Model { get; }
     /// <summary>Measured top speed (100 % or Max), identical in every operating mode.</summary>
     public int CpuMaxRpm { get; }
@@ -33,25 +36,33 @@ public sealed class FanRpmCalibration
     /// Predator PHN16-73 (board Macan_ARX, BIOS V1.28): top speeds read from the EC's live RPM at 100 % and Max
     /// in all five operating modes (CPU 6323-6341, GPU 6056-6091).
     /// </summary>
-    public static FanRpmCalibration Phn16_73 { get; } = new("Predator PHN16-73", 6323, 6073);
+    public static FanRpmCalibration Phn16_73 { get; } = new(Phn16_73Product, 6323, 6073);
 
     /// <summary>The calibration for a machine, matched on the exact product or board name; null when unknown.</summary>
     public static FanRpmCalibration? For(string? productName, string? boardName) =>
-        string.Equals(productName?.Trim(), "Predator PHN16-73", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(boardName?.Trim(), "Macan_ARX", StringComparison.OrdinalIgnoreCase)
+        Matches(productName, Phn16_73Product) || Matches(boardName, Phn16_73Board)
             ? Phn16_73
             : null;
 
-    private static readonly Lazy<FanRpmCalibration?> Current = new(() =>
+    internal static bool HasPhn16_73EcLayout(string? productName, string? boardName) =>
+        Matches(productName, Phn16_73Product) && Matches(boardName, Phn16_73Board);
+
+    private static bool Matches(string? actual, string expected) =>
+        string.Equals(actual?.Trim(), expected, StringComparison.OrdinalIgnoreCase);
+
+    private static readonly Lazy<(FanRpmCalibration? Calibration, bool HasEcLayout)> Current = new(() =>
     {
         try
         {
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
-            return For(key?.GetValue("SystemProductName") as string, key?.GetValue("BaseBoardProduct") as string);
+            var product = key?.GetValue("SystemProductName") as string;
+            var board = key?.GetValue("BaseBoardProduct") as string;
+            return (For(product, board), HasPhn16_73EcLayout(product, board));
         }
-        catch (Exception) { return null; }
+        catch (Exception) { return default; }
     });
 
     /// <summary>Calibration for this laptop, read once from the firmware identity in the registry.</summary>
-    public static FanRpmCalibration? ForThisMachine => Current.Value;
+    public static FanRpmCalibration? ForThisMachine => Current.Value.Calibration;
+    internal static bool ThisMachineHasPhn16_73EcLayout => Current.Value.HasEcLayout;
 }

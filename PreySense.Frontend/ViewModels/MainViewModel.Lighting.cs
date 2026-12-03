@@ -529,6 +529,7 @@ namespace PreySense.Frontend.ViewModels
             if (Interlocked.CompareExchange(ref _startupLightingRan, 1, 0) != 0)
                 return Task.CompletedTask;
 
+            var token = _startupRestoreCancellation.Token;
             var keyboardStartup = Task.Run(async () =>
             {
                 AppLogger.Log("ApplyStartupLighting: applying lighting from JSON once.");
@@ -536,6 +537,7 @@ namespace PreySense.Frontend.ViewModels
                 bool clientConnected = false;
                 try
                 {
+                    await Task.Delay(ModeKeyLighting.EcModeTransitionDelay, token).ConfigureAwait(false);
                     if (_hw.IsRgbAvailable)
                     {
                         clientConnected = true;
@@ -544,7 +546,8 @@ namespace PreySense.Frontend.ViewModels
                     {
                         // Prefer WM_DEVICECHANGE; pulse every 2s only until first open or timeout
                         // (covers late CreateFile without re-enumerating SetupDi at 2 Hz).
-                        using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+                        using var cts = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(token);
+                        cts.CancelAfter(TimeSpan.FromSeconds(15));
                         while (!_disposed && !cts.IsCancellationRequested)
                         {
                             var arrival = PreySense.Core.Hardware.HidArrivalHub.WaitAsync(cts.Token);
@@ -567,6 +570,7 @@ namespace PreySense.Frontend.ViewModels
                         }
                     }
                 }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
                 catch (Exception ex)
                 {
                     AppLogger.Log($"ApplyStartupLighting: RGB wait failed: {ex.Message}");
@@ -583,7 +587,8 @@ namespace PreySense.Frontend.ViewModels
 
                 try
                 {
-                    await _dispatcher.InvokeAsync(() => QueueLighting(LightingWork.Keyboard | LightingWork.Cover)).Task.Unwrap();
+                    await _dispatcher.InvokeAsync(() => token.IsCancellationRequested ? Task.CompletedTask
+                        : QueueLighting(LightingWork.Keyboard | LightingWork.Cover | LightingWork.Startup)).Task.Unwrap();
                     AppLogger.Log("ApplyStartupLighting: applied once from JSON.");
                 }
                 catch (Exception ex)
@@ -591,7 +596,7 @@ namespace PreySense.Frontend.ViewModels
                     AppLogger.Log($"ApplyStartupLighting error: {ex.Message}");
                 }
             });
-            return RestoreExtendedLightingAfterAsync(keyboardStartup);
+            return RestoreExtendedLightingAfterAsync(keyboardStartup, startup: true);
         }
 
         internal Task ApplySavedLightingAsync()

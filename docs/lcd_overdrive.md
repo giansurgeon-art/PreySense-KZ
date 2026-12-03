@@ -6,14 +6,11 @@ USB-C or other external displays. External-display overdrive remains a monitor
 feature; this protocol does not establish a way to change it.
 
 Settings provides an LCD Overdrive switch above USB Power-Off Charging. It starts
-disabled and is enabled only after a defined firmware state is read. A rejected
-write or mismatching readback disables the switch until Settings is reopened and
-support is checked again. Opening Settings never changes overdrive. There is no
-persisted preference or startup override. The backend now
-reads firmware instead of returning a false-initialized application cache.
-`TryGetLcdOverdrive` reports an unavailable state separately from disabled;
-`GetLcdOverdrive` throws when no defined state is available. Writes require a
-readable defined state and matching readback; an already selected state is a no-op.
+disabled and is enabled after a defined firmware state is read. Startup and resume
+restore the persisted preference when the hardware reports a different state.
+`TryGetLcdOverdrive` reports an unavailable state separately from disabled. Writes
+require a readable defined state and matching readback. An already selected state
+is a no-op.
 
 In the inspected BIOS 1.26 firmware, `GetGamingProfile` (WMI method 3, input 0)
 places overdrive in output byte six, bits 48–55. Values 0 and 1 are accepted;
@@ -29,6 +26,18 @@ index 0D. Setter 4420–45C7 handles selector 6 via the corresponding accessor a
 platform state. The inspected image alone does not establish support for every
 Acer panel, every firmware revision or a replacement internal panel.
 
-Readback confirms firmware-reported state, not a measured pixel response-time
-change. No hardware command was executed while implementing or testing this
-change; tests use a simulated command transport.
+## PHN16-73 with BIOS V1.28
+
+The same SMM accessor reads the policy byte from extended CMOS. Its setter also
+updates the existing UEFI variable `ODM_PANEL_OD_PIN_SETTING` under
+`{52454341-1111-1111-0D33-445566778899}`. For the verified Tianma `TMA2045` panel,
+EC offsets `0xFE800AEA` and `0xFE800AE4` report `01` and `61`. The UEFI variable
+contains `00 61` when disabled and `01 61` when enabled, with attributes `07`.
+All 18 sampled states agreed with WMI before and after the WMI read, including
+repeated toggles and the initial and restored states. The ACPI NVS byte named
+`ODST` stayed at zero. The panel returned no DDC/CI capabilities through Windows.
+
+Startup uses the UEFI variable on the matching model, board, BIOS and panel ID.
+Unavailable or invalid values fall back to WMI. Resume and explicit changes use
+the WMI backend, including verification after a write. Both read paths report
+firmware state. Pixel response time was outside the scope of this check.

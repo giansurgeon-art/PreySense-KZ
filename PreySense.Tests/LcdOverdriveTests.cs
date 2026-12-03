@@ -6,6 +6,19 @@ namespace PreySense.Tests;
 public class LcdOverdriveTests
 {
     [TestMethod]
+    [DataRow(0, 0x61, 7, false)]
+    [DataRow(1, 0x61, 7, true)]
+    [DataRow(2, 0x61, 7, null)]
+    [DataRow(0xFF, 0x61, 7, null)]
+    [DataRow(1, 0x62, 7, null)]
+    [DataRow(1, 0x61, 3, null)]
+    public void UefiReadRequiresTheVerifiedPanelAndDefinedState(int state, int panel, int attributes, bool? expected)
+    {
+        Assert.AreEqual(expected, PreySense.Core.Hardware.LcdOverdriveUefi.Decode([(byte)state, (byte)panel], (uint)attributes));
+        Assert.IsNull(PreySense.Core.Hardware.LcdOverdriveUefi.Decode([(byte)state], (uint)attributes));
+    }
+
+    [TestMethod]
     [DataRow(0, false)]
     [DataRow(1, true)]
     public void ReadsProfileByteSixInsteadOfAnApplicationCache(int state, bool expected)
