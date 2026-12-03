@@ -19,14 +19,17 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
     public const uint IOCTL_PHYS_READ  = 0x80006498;
     public const uint IOCTL_PHYS_WRITE = 0x8000649C;
 
-    // Safety guardrails: Prevent write access to critical OS kernel MSRs
-    // 0x174..0x176: IA32_SYSENTER_CS, IA32_SYSENTER_ESP, IA32_SYSENTER_EIP
-    // 0xC0000080..0xC0000084: IA32_EFER, IA32_STAR, IA32_LSTAR, IA32_CSTAR, IA32_SFMASK
-    public static readonly (uint Min, uint Max)[] RestrictedMsrRanges = new[]
-    {
-        (0x00000174u, 0x00000176u),
-        (0xC0000080u, 0xC0000084u)
-    };
+    // The driver itself writes any MSR and any physical address (it is TechPowerUp's ThrottleStop driver,
+    // CVE-2025-7771), so this backend only lets through the writes PreySense makes. Everything else is refused
+    // before an IOCTL is sent. Reads are not limited.
+    /// <summary>MSR 0x610, the package power limit: the only MSR PreySense writes.</summary>
+    public const uint WritableMsr = 0x610;
+    /// <summary>MCHBAR power-limit registers (PL1, PL2), relative to the MCHBAR this backend discovered itself.</summary>
+    private static readonly ulong[] WritableMchbarOffsets =
+        [CpuPowerLimitController.MMIO_PL1_OFFSET, CpuPowerLimitController.MMIO_PL2_OFFSET];
+    /// <summary>PHN16-73 EC cache bytes for the CPU and GPU Custom fan requests.</summary>
+    private static readonly ulong[] WritablePhysicalBytes =
+        [Phn16_73EcTelemetry.CpuFanRequestAddress, Phn16_73EcTelemetry.GpuFanRequestAddress];
 
     private readonly string _serviceName;
     private readonly string _devicePath;
@@ -250,11 +253,7 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
 
     public bool WriteMsr(uint msr, ulong value)
     {
-        // Safety Guardrail Check
-        if (IsMsrRestricted(msr))
-        {
-            return false;
-        }
+        if (!IsMsrWriteAllowed(msr)) return false;
 
         lock (_lock)
         {
@@ -339,6 +338,7 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
 
     public bool WritePhysicalByte(ulong physicalAddress, byte value)
     {
+        if (Array.IndexOf(WritablePhysicalBytes, physicalAddress) < 0) return false;
         lock (_lock)
         {
             if (_disposed || !IsInitialized) return false;
@@ -398,6 +398,8 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
                 }
             }
 
+            if (!IsMchbarPowerLimitAddress(physicalAddress)) return false;
+
             // Input buffer: 12 bytes = uint64 physicalAddress (0..7) + uint32 value (8..11)
             Span<byte> inBuf = stackalloc byte[12];
             MemoryMarshal.Write(inBuf[..8], in physicalAddress);
@@ -418,18 +420,13 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
             or 0xA702 or 0xA729 or 0xA728 or 0xA72A or 0xA719
             or 0xA700 or 0xA701 or 0xA703 or 0xA704 or 0xA705;
     }
-    /// <summary>
-    /// Checks whether an MSR register address falls within a restricted kernel range.
-    /// </summary>
-    public static bool IsMsrRestricted(uint msr)
-    {
-        foreach (var (min, max) in RestrictedMsrRanges)
-        {
-            if (msr >= min && msr <= max)
-                return true;
-        }
-        return false;
-    }
+    /// <summary>Whether PreySense may write this MSR. Only the package power limit is allowed.</summary>
+    public static bool IsMsrWriteAllowed(uint msr) => msr == WritableMsr;
+
+    // Only called with the lock held; TryReadMchbar takes the same (reentrant) lock.
+    private bool IsMchbarPowerLimitAddress(ulong physicalAddress) =>
+        TryReadMchbar(out ulong mchbar) && mchbar != 0 &&
+        Array.Exists(WritableMchbarOffsets, offset => physicalAddress == mchbar + offset);
 
     public void Dispose()
     {

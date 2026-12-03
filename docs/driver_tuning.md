@@ -20,6 +20,8 @@ with the same message has this cause or that firmware permits writes.
 
 PreySense extracts `PreySenseDriver.sys` to `%ProgramData%\PreySense\Drivers` and registers the demand-start kernel service `PreySenseDriver`. If Windows returns **ERROR_FILE_NOT_FOUND (2)** on start, the SCM `ImagePath` is usually stale (upgrade, cleaned ProgramData, or a leftover service with a missing `.sys`). PreySense re-extracts the binary, recreates the service, and retries once. Run as Administrator if recreation is denied.
 
+The bundled driver is TechPowerUp's ThrottleStop driver (signed by TechPowerUp LLC, version 3.0.0.0), which accepts any MSR and any physical address and is affected by [CVE-2025-7771](https://nvd.nist.gov/vuln/detail/cve-2025-7771). Windows only lets administrators open it. To limit what PreySense itself can do with it, `PreySenseDriverBackend` refuses every write except MSR 0x610, the MCHBAR PL1/PL2 registers at the MCHBAR it discovered itself, and the two PHN16-73 EC fan-request cache bytes (`0xFE800AF1`, `0xFE800AF2`). Reads are not limited. This guards against PreySense bugs, not against other administrator software that loads the same driver.
+
 ## Enablement and persistence
 
 Enable Tuning is stored as `General.HardwareTuningEnabled` in `preysense.json`. When it is on, mode changes, AC/battery source profiles, startup, and resume apply that mode's saved CPU PL1/PL2/Tau and saved GPU power limit (`GpuPowerCapWatts`) from JSON. Unsaved editor values are not used for automatic restores.

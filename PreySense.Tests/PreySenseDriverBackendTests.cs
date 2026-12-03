@@ -412,28 +412,17 @@ public class PreySenseDriverBackendTests
     }
 
     [TestMethod]
-    public void WriteMsr_RestrictedKernelMsrs_BlockedBySafetyGuardrail()
+    [DataRow(0x174u)]        // IA32_SYSENTER_CS
+    [DataRow(0xC0000082u)]   // IA32_LSTAR
+    [DataRow(0x1A0u)]        // IA32_MISC_ENABLE
+    [DataRow(0x611u)]        // package energy status (read-only telemetry)
+    public void WriteMsr_AnythingButThePackagePowerLimit_IsRefusedWithoutAnIoctl(uint msr)
     {
         var mockOps = new MockDriverDeviceOps();
         using var backend = new PreySenseDriverBackend("PreySenseDriver", mockOps);
 
-        // Sysenter MSRs (0x174 - 0x176)
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0x174));
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0x175));
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0x176));
-        Assert.IsFalse(backend.WriteMsr(0x174, 0x1234));
-        Assert.IsFalse(backend.WriteMsr(0x175, 0x1234));
-        Assert.IsFalse(backend.WriteMsr(0x176, 0x1234));
-
-        // Syscall / LSTAR MSRs (0xC0000080 - 0xC0000084)
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0xC0000080));
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0xC0000081));
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0xC0000082)); // LSTAR
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0xC0000083));
-        Assert.IsTrue(PreySenseDriverBackend.IsMsrRestricted(0xC0000084));
-        Assert.IsFalse(backend.WriteMsr(0xC0000082, 0xDEADBEEFCAFEUL));
-
-        // Ensure zero IOCTLs were dispatched for restricted writes
+        Assert.IsFalse(PreySenseDriverBackend.IsMsrWriteAllowed(msr));
+        Assert.IsFalse(backend.WriteMsr(msr, 0x1234));
         Assert.IsEmpty(mockOps.RecordedIoctls);
     }
 
@@ -454,25 +443,73 @@ public class PreySenseDriverBackendTests
         Assert.AreEqual(0xFE8004BCUL, BitConverter.ToUInt64(mockOps.RecordedIoctls[0].InData, 0));
     }
 
+    private static MockDriverDeviceOps OpsWithMchbar()
+    {
+        var ops = new MockDriverDeviceOps();
+        ops.PciRegisters[0] = 0x7D1C8086;
+        ops.PciRegisters[0x48UL << 32] = 0xFEDC0001;
+        ops.PciRegisters[0x4CUL << 32] = 0;
+        return ops;
+    }
+
     [TestMethod]
     public void WritePhysicalDword_EncodesIoctlAnd12BytePayloadCorrectly()
     {
-        var mockOps = new MockDriverDeviceOps();
-
+        var mockOps = OpsWithMchbar();
         using var backend = new PreySenseDriverBackend("PreySenseDriver", mockOps);
-        bool ok = backend.WritePhysicalDword(0xFE8004BC, 0xFF2D280FU);
+        Assert.IsTrue(backend.Initialize(out var error), error);
+        const ulong pl1 = 0xFEDC0000UL + 0x59A0;
+
+        bool ok = backend.WritePhysicalDword(pl1, 0xFF2D280FU);
 
         Assert.IsTrue(ok);
-        Assert.HasCount(1, mockOps.RecordedIoctls);
-        Assert.AreEqual(PreySenseDriverBackend.IOCTL_PHYS_WRITE, mockOps.RecordedIoctls[0].Code);
-        Assert.HasCount(12, mockOps.RecordedIoctls[0].InData);
+        var write = mockOps.RecordedIoctls.Single(call => call.Code == PreySenseDriverBackend.IOCTL_PHYS_WRITE);
+        Assert.HasCount(12, write.InData);
+        Assert.AreEqual(pl1, BitConverter.ToUInt64(write.InData, 0));
+        Assert.AreEqual(0xFF2D280FU, BitConverter.ToUInt32(write.InData, 8));
+        Assert.AreEqual(0xFF2D280FU, mockOps.PhysicalDwords[pl1]);
+    }
 
-        ulong writtenAddr = BitConverter.ToUInt64(mockOps.RecordedIoctls[0].InData, 0);
-        uint writtenVal = BitConverter.ToUInt32(mockOps.RecordedIoctls[0].InData, 8);
+    [TestMethod]
+    [DataRow(0xFE8004BCUL)]              // EC window
+    [DataRow(0xFEDC0000UL + 0x59A8)]     // next to PL2
+    [DataRow(0x1000UL)]                  // ordinary RAM
+    public void WritePhysicalDword_OutsideTheMchbarPowerLimits_IsRefused(ulong address)
+    {
+        var mockOps = OpsWithMchbar();
+        using var backend = new PreySenseDriverBackend("PreySenseDriver", mockOps);
+        Assert.IsTrue(backend.Initialize(out var error), error);
 
-        Assert.AreEqual(0xFE8004BCUL, writtenAddr);
-        Assert.AreEqual(0xFF2D280FU, writtenVal);
-        Assert.AreEqual(0xFF2D280FU, mockOps.PhysicalDwords[0xFE8004BC]);
+        Assert.IsFalse(backend.WritePhysicalDword(address, 1));
+        Assert.IsFalse(mockOps.RecordedIoctls.Any(call => call.Code == PreySenseDriverBackend.IOCTL_PHYS_WRITE));
+    }
+
+    [TestMethod]
+    public void WritePhysicalDword_WithoutAKnownMchbar_IsRefused()
+    {
+        var mockOps = new MockDriverDeviceOps();
+        using var backend = new PreySenseDriverBackend("PreySenseDriver", mockOps);
+        Assert.IsTrue(backend.Initialize(out var error), error);
+
+        Assert.IsFalse(backend.WritePhysicalDword(0xFEDC0000UL + 0x59A0, 1));
+        Assert.IsFalse(mockOps.RecordedIoctls.Any(call => call.Code == PreySenseDriverBackend.IOCTL_PHYS_WRITE));
+    }
+
+    [TestMethod]
+    [DataRow(0xFE800AF1UL, true)]   // CPU fan request cache
+    [DataRow(0xFE800AF2UL, true)]   // GPU fan request cache
+    [DataRow(0xFE800AF0UL, false)]  // fan mode flags
+    [DataRow(0xFE800549UL, false)]  // EFN1
+    [DataRow(0x1000UL, false)]
+    public void WritePhysicalByte_OnlyTheEcFanRequestCacheIsWritable(ulong address, bool allowed)
+    {
+        var mockOps = new MockDriverDeviceOps();
+        using var backend = new PreySenseDriverBackend("PreySenseDriver", mockOps);
+        Assert.IsTrue(backend.Initialize(out var error), error);
+
+        backend.WritePhysicalByte(address, 40);
+
+        Assert.AreEqual(allowed, mockOps.RecordedIoctls.Any(call => call.Code == PreySenseDriverBackend.IOCTL_PHYS_WRITE));
     }
 
     [TestMethod]

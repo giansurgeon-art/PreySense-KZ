@@ -12,6 +12,8 @@ public sealed class Phn16_73EcTelemetry
     private const ulong FanModeOffset = 0x5F0;
     private const ulong CpuFanRequestOffset = 0x5F1;
     private const ulong GpuFanRequestOffset = 0x5F2;
+    internal const ulong CpuFanRequestAddress = EramBase + CpuFanRequestOffset;
+    internal const ulong GpuFanRequestAddress = EramBase + GpuFanRequestOffset;
     private const ulong CpuAppliedFanRequestOffset = 0x49; // EFN1
     private const ulong GpuAppliedFanRequestOffset = 0x4A; // EFN2
     private const int BothFansAuto = 0x05;
