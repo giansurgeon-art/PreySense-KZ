@@ -7,14 +7,17 @@ namespace PreySense.Mode;
 public sealed class FanCurveFollower
 {
     public const int CoolingHysteresisCelsius = FanCurveProfile.DefaultHysteresisCelsius;
-    private const int MinimumDutyChange = 5;
-    private const long MaxPendingDutyMs = 30_000;
+    // Every fan write is a firmware SMI that freezes all cores for ~15 ms (audio crackles), so idle wobble is
+    // batched: changes under this size, and all decreases, wait for the write interval below.
+    private const int MinimumDutyChange = 10;
+    private const long MinimumWriteIntervalMs = 60_000;
     // Current point per fan: -1 = lead-in (below the first point).
     private int _cpuPoint = -1, _gpuPoint = -1;
     private int? _cpuEffectiveTemp, _gpuEffectiveTemp;
     private int? _cpuLastDuty, _gpuLastDuty;
     private long? _cpuDecreaseSinceMs, _gpuDecreaseSinceMs;
     private long? _cpuPendingDutySinceMs, _gpuPendingDutySinceMs;
+    private long? _lastWriteMs;
 
     /// <summary>Diagnostics: 0 = lead-in, N = the Nth point is in effect.</summary>
     public int CpuStage => _cpuPoint + 1;
@@ -41,25 +44,54 @@ public sealed class FanCurveFollower
         return (cpuDuty, gpuDuty, Math.Max(CpuStage, GpuStage));
     }
 
-    /// <summary>Holds small changes independently for each fan until a later sample can send them.</summary>
+    /// <summary>
+    /// Decides what to send to the firmware. Both fans go out in one call, so a write always carries both
+    /// current requests. Rises of at least <see cref="MinimumDutyChange"/> points and 100 % are sent at once.
+    /// Everything else waits until <see cref="MinimumWriteIntervalMs"/> has passed since the last write, and then
+    /// goes out when it is large, reaches 0 %, or has been pending for that same interval.
+    /// </summary>
     public (int CpuPercent, int GpuPercent) SelectDutyForWrite(
-        int cpuRequested, int gpuRequested, int? cpuApplied, int? gpuApplied, long nowMs) =>
-        (SelectDuty(cpuRequested, cpuApplied, nowMs, ref _cpuPendingDutySinceMs),
-         SelectDuty(gpuRequested, gpuApplied, nowMs, ref _gpuPendingDutySinceMs));
-
-    private static int SelectDuty(int requested, int? applied, long nowMs, ref long? pendingSinceMs)
+        int cpuRequested, int gpuRequested, int? cpuApplied, int? gpuApplied, long nowMs)
     {
-        if (applied is int last && requested != last && requested is > 0 and < 100
-            && Math.Abs(requested - last) < MinimumDutyChange)
-        {
-            pendingSinceMs ??= nowMs;
-            if (nowMs - pendingSinceMs.Value <= MaxPendingDutyMs)
-                return last;
-        }
+        if (cpuApplied is not int cpuLast || gpuApplied is not int gpuLast)
+            return Write(cpuRequested, gpuRequested, nowMs);
 
-        pendingSinceMs = null;
-        return requested;
+        TrackPending(cpuRequested, cpuLast, nowMs, ref _cpuPendingDutySinceMs);
+        TrackPending(gpuRequested, gpuLast, nowMs, ref _gpuPendingDutySinceMs);
+        if (cpuRequested == cpuLast && gpuRequested == gpuLast) return (cpuLast, gpuLast);
+
+        if (Urgent(cpuRequested, cpuLast) || Urgent(gpuRequested, gpuLast))
+            return Write(cpuRequested, gpuRequested, nowMs);
+
+        bool intervalElapsed = _lastWriteMs is not long last || nowMs - last >= MinimumWriteIntervalMs;
+        bool worthSending = Significant(cpuRequested, cpuLast) || Significant(gpuRequested, gpuLast)
+            || PendingLong(_cpuPendingDutySinceMs, nowMs) || PendingLong(_gpuPendingDutySinceMs, nowMs);
+        return intervalElapsed && worthSending
+            ? Write(cpuRequested, gpuRequested, nowMs)
+            : (cpuLast, gpuLast);
     }
+
+    private (int, int) Write(int cpu, int gpu, long nowMs)
+    {
+        _lastWriteMs = nowMs;
+        _cpuPendingDutySinceMs = _gpuPendingDutySinceMs = null;
+        return (cpu, gpu);
+    }
+
+    private static void TrackPending(int requested, int applied, long nowMs, ref long? pendingSinceMs)
+    {
+        if (requested == applied) pendingSinceMs = null;
+        else pendingSinceMs ??= nowMs;
+    }
+
+    private static bool Urgent(int requested, int applied) =>
+        requested != applied && (requested == 100 || requested - applied >= MinimumDutyChange);
+
+    private static bool Significant(int requested, int applied) =>
+        requested != applied && (requested == 0 || Math.Abs(requested - applied) >= MinimumDutyChange);
+
+    private static bool PendingLong(long? pendingSinceMs, long nowMs) =>
+        pendingSinceMs is long since && nowMs - since >= MinimumWriteIntervalMs;
 
     private static int Follow(FanCurveProfile profile, bool gpu, int temperature, int hysteresis,
         ref int current, ref int? effectiveTemp)
@@ -116,5 +148,6 @@ public sealed class FanCurveFollower
         _cpuLastDuty = _gpuLastDuty = null;
         _cpuDecreaseSinceMs = _gpuDecreaseSinceMs = null;
         _cpuPendingDutySinceMs = _gpuPendingDutySinceMs = null;
+        _lastWriteMs = null;
     }
 }

@@ -22,6 +22,8 @@ El ASL del equipo aporta el mecanismo de firmware. El método `WMBH` del SSDT `A
 
 `FanCurveFollower.SelectDutyForWrite` retiene cambios menores de cinco puntos porcentuales de forma independiente para CPU y GPU. Un cambio de cinco puntos o más, una llegada a 0/100 % o un cambio que sigue pendiente tras 30 s puede enviarse en la siguiente muestra. La interpolación, la histéresis y el retardo de bajada siguen calculando la solicitud de la curva. `MainViewModel.Fans` y `WmiController.Fans` conservan el último valor aplicado para evitar enviar el porcentaje del otro ventilador cuando permanece igual.
 
+**Actualización posterior:** el filtro se amplió para el reposo. Una subida de 10 puntos o más, o una solicitud de 100 %, se envía al instante. Todo lo demás espera a que pasen 60 s desde la última escritura y entonces se envía si es de 10 puntos o más, llega a 0 % o lleva 60 s pendiente. Ambos ventiladores viajan en la misma llamada, así que el reposo queda en como mucho una escritura por minuto.
+
 En el par de pruebas de esa fase se pasó de una escritura y una pausa en reposo y dos con vídeo a cero escrituras y cero pausas de al menos 5 ms en ambas tomas posteriores. Quedó un hueco de 0,72 ms con vídeo, observado en tres hilos y sin llamada WMI correlacionada. Las tomas posteriores confirmaron que las escrituras reaparecen cuando cambian las condiciones térmicas. [Comparación del filtrado](../dist/audio-stalls-step2/comparison.json)
 
 ### Telemetría de temperatura y RPM desde el EC

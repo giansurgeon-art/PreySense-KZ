@@ -6,35 +6,72 @@ namespace PreySense.Tests;
 public class FanCurveFollowerTests
 {
     [TestMethod]
-    public void SmallDutyChangesWaitIndependentlyAndSendTheLatestRequestAfterThirtySeconds()
+    public void SmallChangesWaitForTheWriteIntervalAndGoOutTogether()
     {
         var follower = new FanCurveFollower();
         Assert.AreEqual((50, 50), follower.SelectDutyForWrite(50, 50, null, null, 1_000));
-        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(54, 53, 50, 50, 2_000));
-        Assert.AreEqual((55, 50), follower.SelectDutyForWrite(55, 54, 50, 50, 3_000));
-        Assert.AreEqual((55, 50), follower.SelectDutyForWrite(55, 52, 55, 50, 32_000));
-        Assert.AreEqual((55, 52), follower.SelectDutyForWrite(55, 52, 55, 50, 32_001));
-        Assert.AreEqual((55, 52), follower.SelectDutyForWrite(55, 51, 55, 52, 32_002));
+        // Idle wobble: small rises and falls are held.
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(56, 47, 50, 50, 2_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(58, 44, 50, 50, 40_000));
+        // A large fall waits for the interval since the last write.
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(58, 38, 50, 50, 60_999));
+        // Then both fans' current requests go out in the same call.
+        Assert.AreEqual((58, 38), follower.SelectDutyForWrite(58, 38, 50, 50, 61_000));
+        Assert.AreEqual((58, 38), follower.SelectDutyForWrite(55, 40, 58, 38, 62_000));
     }
 
     [TestMethod]
-    [DataRow(1, 0)]
-    [DataRow(99, 100)]
-    [DataRow(50, 45)]
-    [DataRow(50, 55)]
-    public void EndpointsAndChangesOfAtLeastFivePointsAreImmediate(int applied, int requested)
+    public void ChangesPendingForTheIntervalAreSentEvenWhenSmall()
     {
         var follower = new FanCurveFollower();
-        Assert.AreEqual((requested, applied), follower.SelectDutyForWrite(requested, applied, applied, applied, 1_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(50, 50, null, null, 1_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(53, 50, 50, 50, 70_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(53, 50, 50, 50, 129_999));
+        Assert.AreEqual((53, 50), follower.SelectDutyForWrite(53, 50, 50, 50, 130_000));
+    }
+
+    [TestMethod]
+    [DataRow(50, 60)]
+    [DataRow(99, 100)]
+    [DataRow(20, 75)]
+    public void LargeRisesAndFullSpeedAreImmediateEvenRightAfterAWrite(int applied, int requested)
+    {
+        var follower = new FanCurveFollower();
+        Assert.AreEqual((applied, applied), follower.SelectDutyForWrite(applied, applied, null, null, 1_000));
+        Assert.AreEqual((requested, applied), follower.SelectDutyForWrite(requested, applied, applied, applied, 1_500));
+    }
+
+    [TestMethod]
+    [DataRow(50, 55)]
+    [DataRow(50, 41)]
+    [DataRow(5, 0)]
+    public void OtherChangesWaitRightAfterAWrite(int applied, int requested)
+    {
+        var follower = new FanCurveFollower();
+        Assert.AreEqual((applied, applied), follower.SelectDutyForWrite(applied, applied, null, null, 1_000));
+        Assert.AreEqual((applied, applied), follower.SelectDutyForWrite(requested, applied, applied, applied, 1_500));
+    }
+
+    [TestMethod]
+    [DataRow(50, 40)]
+    [DataRow(5, 0)]
+    public void LargeFallsAndZeroGoOutOnceTheIntervalHasPassed(int applied, int requested)
+    {
+        var follower = new FanCurveFollower();
+        Assert.AreEqual((applied, applied), follower.SelectDutyForWrite(applied, applied, null, null, 1_000));
+        Assert.AreEqual((requested, applied), follower.SelectDutyForWrite(requested, applied, applied, applied, 61_000));
     }
 
     [TestMethod]
     public void MatchingTheAppliedDutyAndResettingTheProfileClearPendingTime()
     {
         var follower = new FanCurveFollower();
-        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(51, 51, 50, 50, 1_000));
-        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(50, 51, 50, 50, 2_000));
-        Assert.AreEqual((50, 51), follower.SelectDutyForWrite(51, 51, 50, 50, 32_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(50, 50, null, null, 1_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(51, 51, 50, 50, 2_000));
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(50, 51, 50, 50, 3_000));
+        // The CPU's pending time restarted at 4 s, the GPU's is still from 2 s.
+        Assert.AreEqual((50, 50), follower.SelectDutyForWrite(51, 51, 50, 50, 4_000));
+        Assert.AreEqual((51, 51), follower.SelectDutyForWrite(51, 51, 50, 50, 62_000));
         follower.Reset();
         Assert.AreEqual((50, 50), follower.SelectDutyForWrite(51, 51, 50, 50, 63_000));
     }

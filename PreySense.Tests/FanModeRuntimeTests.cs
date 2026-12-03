@@ -128,7 +128,7 @@ public class FanModeRuntimeTests
     }
 
     [TestMethod]
-    public void CurveUpdatesDoNotSendHeldChangesForTheOtherFan()
+    public void CurveUpdatesHoldSmallChangesAndSendBothFansWithTheNextWrite()
     {
         var hardware = new RecordingFans();
         var vm = Create(hardware);
@@ -144,11 +144,12 @@ public class FanModeRuntimeTests
         var sample = hardware.GetCurrentTelemetry();
         Run(vm, "ProcessFanCurves", sample with { CpuTemp = 50, GpuTemp = 50 });
         Run(vm, "ProcessFanCurves", sample with { CpuTemp = 54, GpuTemp = 54 });
-        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 55, GpuTemp = 54 });
         Run(vm, "ProcessFanCurves", sample with { CpuTemp = 57, GpuTemp = 56 });
+        // A 10-point rise is sent at once and carries the GPU's held change with it.
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 60, GpuTemp = 56 });
 
-        CollectionAssert.AreEqual(new[] { "curve:40/40", "curve:45/40", "curve:45/46" }, hardware.Calls);
-        Assert.AreEqual(45, vm.AppliedCpuFanPercent);
+        CollectionAssert.AreEqual(new[] { "curve:40/40", "curve:50/46" }, hardware.Calls);
+        Assert.AreEqual(50, vm.AppliedCpuFanPercent);
         Assert.AreEqual(46, vm.AppliedGpuFanPercent);
     }
 
