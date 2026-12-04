@@ -75,6 +75,10 @@
   <SolidColorBrush x:Key="TransparentBrush" Color="{StaticResource TransparentColor}" />
   <SolidColorBrush x:Key="TextOnAccentBrush" Color="{StaticResource TextOnAccentColor}" />
   <SolidColorBrush x:Key="ControlTrackBrush" Color="{StaticResource ControlTrackColor}" />
+  <!-- Dashboard graphs: CPU blue and GPU green, as on the tray temperature icons; usage is a soft neutral area. -->
+  <SolidColorBrush x:Key="CpuGraphBrush" Color="#38BDF8" />
+  <SolidColorBrush x:Key="GpuGraphBrush" Color="#76B900" />
+  <SolidColorBrush x:Key="GraphUsageBrush" Color="#30FFFFFF" />
   <SolidColorBrush x:Key="DisabledControlBrush" Color="{StaticResource DisabledControlColor}" />
   <SolidColorBrush x:Key="ControlTrackFillBrush" Color="{StaticResource ControlTrackFillColor}" />
   <SolidColorBrush x:Key="ControlThumbBrush" Color="{StaticResource ControlThumbColor}" />

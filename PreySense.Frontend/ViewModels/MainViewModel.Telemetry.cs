@@ -20,6 +20,12 @@ public partial class MainViewModel
     [ObservableProperty] private double _batteryPercentValue;
     [ObservableProperty] private string _batteryGlyph = Glyphs.BatteryUnknown;
     [ObservableProperty] private BatteryPowerState _batteryPowerState = BatteryPowerState.Unavailable;
+    [ObservableProperty] private string _cpuGraphText = "—";
+    [ObservableProperty] private string _gpuGraphText = "—";
+    /// <summary>The last minute of CPU and GPU temperature and usage, for the dashboard graphs.</summary>
+    public TelemetrySeries CpuHistory => _cpuHistory ??= new();
+    public TelemetrySeries GpuHistory => _gpuHistory ??= new();
+    private TelemetrySeries? _cpuHistory, _gpuHistory;
     private volatile bool _mainWindowTelemetryVisible;
     private int _mainWindowTelemetryRevision;
     private int _latestUiSnapshotRevision;
@@ -39,6 +45,9 @@ public partial class MainViewModel
         CpuTemperatureText = GpuTemperatureText = CpuFanText = GpuFanText = ActiveGpuDisplayMode =
             BatteryPowerText = BatteryStateText = BatteryPercentText = "—";
         BatteryPercentValue = 0;
+        CpuGraphText = GpuGraphText = "—";
+        CpuHistory.Clear();
+        GpuHistory.Clear();
         BatteryGlyph = Glyphs.BatteryUnknown;
         BatteryPowerState = BatteryPowerState.Unavailable;
     }
@@ -68,6 +77,15 @@ public partial class MainViewModel
         GpuFanText = Format(snapshot.IsValid ? snapshot.GpuRpm : null, " RPM");
         ActiveGpuDisplayMode = snapshot.IsValid && !string.IsNullOrWhiteSpace(snapshot.DisplayGpuName)
             ? snapshot.DisplayGpuName : "—";
+        if (snapshot.IsValid)
+        {
+            int? cpuTemp = snapshot.CpuTemp is > 0 ? snapshot.CpuTemp : null, gpuTemp = snapshot.GpuTemp is > 0 ? snapshot.GpuTemp : null;
+            int? cpuUse = snapshot.CpuUsage is >= 0 ? snapshot.CpuUsage : null, gpuUse = snapshot.GpuUsage is >= 0 ? snapshot.GpuUsage : null;
+            CpuHistory.Add(cpuTemp, cpuUse);
+            GpuHistory.Add(gpuTemp, gpuUse);
+            CpuGraphText = GraphText(cpuTemp, cpuUse);
+            GpuGraphText = GraphText(gpuTemp, gpuUse);
+        }
 
         var battery = FormatBatteryTelemetry(snapshot.IsValid ? snapshot.BatteryPower : null);
         BatteryPowerText = battery.PowerText;
@@ -77,6 +95,15 @@ public partial class MainViewModel
         BatteryGlyph = battery.Glyph;
         BatteryPowerState = battery.State;
     }
+
+    /// <summary>"52°C · 12%", dropping whichever reading is missing.</summary>
+    internal static string GraphText(int? temperature, int? usage) => (temperature, usage) switch
+    {
+        (int t, int u) => $"{t}°C · {u}%",
+        (int t, null) => $"{t}°C",
+        (null, int u) => $"{u}%",
+        _ => "—"
+    };
 
     internal readonly record struct BatteryDisplay(
         string PowerText, string StateText, string PercentText, double PercentValue, string Glyph, BatteryPowerState State);

@@ -406,6 +406,39 @@
             </Grid>
           </StackPanel>
         </Border>
+        <!-- Last minute of CPU and GPU: temperature as a line in the component's colour over usage as a soft area.
+             Live readings, so they sit on the same sunken track as the header pills. -->
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="8"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Border Grid.Column="0" Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Padding="10,7,10,8">
+            <StackPanel>
+              <Grid>
+                <TextBlock Text="CPU" Style="{StaticResource DashboardPillLabelStyle}" HorizontalAlignment="Left" Margin="0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding CpuGraphText, Mode=OneWay}" HorizontalAlignment="Right"
+                           Style="{StaticResource TelemetryValueTextStyle}" AutomationProperties.AutomationId="Dashboard.CpuGraphText"/>
+              </Grid>
+              <controls:TelemetryGraph Height="46" Margin="0,6,0,0" Series="{Binding CpuHistory, Mode=OneTime}"
+                                       LineBrush="{StaticResource CpuGraphBrush}" UsageBrush="{DynamicResource GraphUsageBrush}"
+                                       AutomationProperties.AutomationId="Dashboard.CpuGraph"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Padding="10,7,10,8">
+            <StackPanel>
+              <Grid>
+                <TextBlock Text="GPU" Style="{StaticResource DashboardPillLabelStyle}" HorizontalAlignment="Left" Margin="0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding GpuGraphText, Mode=OneWay}" HorizontalAlignment="Right"
+                           Style="{StaticResource TelemetryValueTextStyle}" AutomationProperties.AutomationId="Dashboard.GpuGraphText"/>
+              </Grid>
+              <controls:TelemetryGraph Height="46" Margin="0,6,0,0" Series="{Binding GpuHistory, Mode=OneTime}"
+                                       LineBrush="{StaticResource GpuGraphBrush}" UsageBrush="{DynamicResource GraphUsageBrush}"
+                                       AutomationProperties.AutomationId="Dashboard.GpuGraph"/>
+            </StackPanel>
+          </Border>
+        </Grid>
       </StackPanel>
       <!-- Navigation buttons; only live readings (the header pills) use the sunken track. -->
       <Border Grid.Row="2" Margin="14,10,14,14">

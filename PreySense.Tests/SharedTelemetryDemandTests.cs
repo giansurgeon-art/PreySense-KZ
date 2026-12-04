@@ -160,11 +160,13 @@ public class SharedTelemetryDemandTests
         public (int? Cpu, int? Gpu) ReadFanRpms(bool cpu, bool gpu) { Fans++; return (cpu ? 2500 : null, gpu ? 2300 : null); }
         public NvidiaGpuControl.Metrics ReadGpu(TelemetryMetrics metrics)
         {
-            Assert.AreEqual(TelemetryMetrics.GpuTemperature, metrics);
+            // Temperature always; usage only while the dashboard (and its GPU graph) is visible.
+            Assert.AreEqual(TelemetryMetrics.GpuTemperature, metrics & ~TelemetryMetrics.GpuUsage);
             GpuTemperatures++;
             return new() { Temperature = 50 };
         }
-        public CpuTelemetrySnapshot? ReadCpuUsage() => throw new AssertFailedException("Unrequested CPU usage read.");
+        // The visible dashboard requests CPU usage for its graph.
+        public CpuTelemetrySnapshot? ReadCpuUsage() => null;
         public float? ReadCpuVoltage() => throw new AssertFailedException("Unrequested CPU voltage read.");
         public float? ReadCpuPower() => throw new AssertFailedException("Unrequested CPU power read.");
         public (int? Performance, int? Efficiency) ReadCpuClocks() => throw new AssertFailedException("Unrequested CPU clock read.");

@@ -275,6 +275,8 @@ public static class ThemeManager
             SetBrush("WindowShellBorderBrush", Colors.Transparent);
             SetBrush("SeparatorBrush", glass ? Parse("#28FFFFFF") : isLight ? Palette["BorderMainColor"].Light : DarkColor("BorderMainColor"));
             SetBrush("SurfaceOverlayLightBrush", isLight ? Parse("#14000000") : Parse("#14FFFFFF"));
+            // Usage area under the dashboard temperature lines.
+            SetBrush("GraphUsageBrush", isLight ? Parse("#22000000") : Parse("#30FFFFFF"));
             // Softer accent for hover/focus borders on inputs.
             SetBrush("AccentMutedBrush", Color.FromArgb(0x8C, Accent.R, Accent.G, Accent.B));
             // Selected tiles and options: a step lighter than the raised button (darker on Light), above hover.

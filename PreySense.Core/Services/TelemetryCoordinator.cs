@@ -241,7 +241,8 @@ public static class TelemetryCoordinator
     private static volatile bool _overlayActive;
     private static TelemetryMetrics _overlayMetrics;
     public const TelemetryMetrics TrayTooltipMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
-    public const TelemetryMetrics MainWindowMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuFanRpm | TelemetryMetrics.GpuFanRpm | TelemetryMetrics.DisplayAdapter | TelemetryMetrics.BatteryPower;
+    public const TelemetryMetrics MainWindowMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuFanRpm | TelemetryMetrics.GpuFanRpm | TelemetryMetrics.DisplayAdapter | TelemetryMetrics.BatteryPower
+        | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
 
     public static TelemetryMetrics RequestedMetrics
     {

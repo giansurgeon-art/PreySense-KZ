@@ -127,6 +127,17 @@ public class AllWindowsLoadTests
                         {
                             // Representative live readings so the dashboard's pills render at realistic widths.
                             viewModel.CpuTemperatureText = "52°C";
+                            // A minute of history: a load burst the temperature follows, then idle.
+                            double start = PreySense.Frontend.Controls.TelemetrySeries.Now - 60;
+                            for (int i = 0; i <= 60; i++)
+                            {
+                                double load = i is > 18 and < 38 ? 70 + 20 * Math.Sin(i * 0.7) : 6 + 4 * Math.Sin(i * 1.3);
+                                double heat = i < 18 ? 52 : i < 40 ? 52 + Math.Min(26, (i - 18) * 1.6) : 78 - Math.Min(24, (i - 40) * 1.4);
+                                viewModel.CpuHistory.Add(start + i, heat + Math.Sin(i * 0.9), load);
+                                viewModel.GpuHistory.Add(start + i, i is > 24 and < 46 ? 61 : 45, i is > 24 and < 46 ? 55 + 15 * Math.Sin(i) : 1);
+                            }
+                            viewModel.CpuGraphText = "54°C · 8%";
+                            viewModel.GpuGraphText = "45°C · 1%";
                             viewModel.CpuFanText = "2900 RPM";
                             viewModel.GpuTemperatureText = "44°C";
                             viewModel.GpuFanText = "1800 RPM";
