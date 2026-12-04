@@ -11,31 +11,44 @@
         ShowInTaskbar="False"
         ShowActivated="False"
         Focusable="False"
-        MinWidth="160"
-        MaxWidth="220"
-        Height="40"
-        SizeToContent="Width"
+        SizeToContent="WidthAndHeight"
         ResizeMode="NoResize">
 
+    <!-- Pill: surface, an optional animated pixel field (Turbo flame, Performance particles), then the content. -->
     <Border x:Name="ToastBorder"
             Background="{DynamicResource ToastSurfaceBrush}"
             BorderBrush="Transparent"
             BorderThickness="0"
-            CornerRadius="20"
-            Padding="12,0">
+            CornerRadius="26"
+            MinWidth="200"
+            RenderTransformOrigin="0.5,0.5">
         <Border.RenderTransform>
-            <TranslateTransform x:Name="ToastSlide" Y="0"/>
+            <TransformGroup>
+                <ScaleTransform x:Name="ToastScale" ScaleX="1" ScaleY="1"/>
+                <TranslateTransform x:Name="ToastSlide" Y="0"/>
+            </TransformGroup>
         </Border.RenderTransform>
-        <StackPanel Orientation="Horizontal"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-            <controls:ThemedIcon x:Name="ModeIcon" Width="18" Height="18"
-                  Foreground="{DynamicResource IconForegroundBrush}" VerticalAlignment="Center"/>
-            <TextBlock x:Name="ModeLabel" Text="Balanced" Margin="9,0,0,0"
-                       Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Center"
-                       VerticalAlignment="Center" FontFamily="{StaticResource AppFontFamily}"
-                       FontSize="{DynamicResource FontSizeBody}" FontWeight="Medium"/>
-        </StackPanel>
+        <Grid>
+            <Image x:Name="EffectImage" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                   IsHitTestVisible="False" Visibility="Collapsed"/>
+            <StackPanel Orientation="Horizontal" Margin="8,8,22,8">
+                <Grid Width="36" Height="36">
+                    <Grid.RenderTransform>
+                        <ScaleTransform x:Name="IconScale" CenterX="18" CenterY="18"/>
+                    </Grid.RenderTransform>
+                    <Ellipse x:Name="IconDisc" Fill="{DynamicResource AccentBrush}" Opacity="0.18"/>
+                    <controls:ThemedIcon x:Name="ModeIcon" Width="20" Height="20"
+                                         Foreground="{DynamicResource AccentBrush}"/>
+                </Grid>
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleLabel" Text="Balanced"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               FontFamily="{StaticResource AppFontFamily}" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="SubtitleLabel" Text="Performance Mode"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontFamily="{StaticResource AppFontFamily}" FontSize="12"/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
     </Border>
 </Window>
-

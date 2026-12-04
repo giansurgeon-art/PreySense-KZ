@@ -111,6 +111,9 @@ namespace PreySense.Core.Configuration
         /// <summary>Look for a newer release once when PreySense starts.</summary>
         public bool CheckForUpdatesAtStartup { get; set; } = true;
 
+        /// <summary>Show the on-screen display for performance-mode and power-source changes.</summary>
+        public bool ShowOsd { get; set; } = true;
+
         /// <summary>Show the CPU temperature as its own icon in the notification area.</summary>
         public bool TrayCpuTemperature { get; set; } = true;
 

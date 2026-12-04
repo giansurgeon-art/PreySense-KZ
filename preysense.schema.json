@@ -73,6 +73,12 @@
           "title": "Hardware Tuning Enabled"
         },
         "CheckForUpdatesAtStartup": { "type": "boolean", "default": true },
+        "ShowOsd": {
+          "type": "boolean",
+          "default": true,
+          "description": "Shows the on-screen display when the performance mode or the power source changes.",
+          "title": "On-Screen Display"
+        },
         "TrayCpuTemperature": {
           "type": "boolean",
           "default": true,

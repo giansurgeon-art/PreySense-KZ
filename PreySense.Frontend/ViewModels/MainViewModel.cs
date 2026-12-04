@@ -115,6 +115,7 @@ namespace PreySense.Frontend.ViewModels
             {
                 NotifyModeSelectionsChanged();
                 ApplyAutoRefreshForPower(onAc);
+                ShowPowerSourceToast(onAc, source);
             }
 
             _lastAcState = onAc;

@@ -126,16 +126,20 @@
                     <Border Style="{StaticResource OriginalSectionPanelStyle}" CornerRadius="4" Margin="0">
                         <StackPanel>
                             <Grid Style="{StaticResource OriginalSectionTitlePanelStyle}">
-                                <TextBlock Text="Notification Area" Style="{StaticResource OriginalSectionTitleStyle}"/>
+                                <TextBlock Text="Notifications" Style="{StaticResource OriginalSectionTitleStyle}"/>
                             </Grid>
+                            <controls:SettingSwitchRow x:Name="SwitchShowOsd"
+                                                       Title="On-Screen Display"
+                                                       ToggleButton.Checked="NotificationSettings_Changed"
+                                                       ToggleButton.Unchecked="NotificationSettings_Changed"/>
                             <controls:SettingSwitchRow x:Name="SwitchTrayCpuTemperature"
                                                        Title="CPU Temperature Icon"
-                                                       ToggleButton.Checked="TrayTemperature_Changed"
-                                                       ToggleButton.Unchecked="TrayTemperature_Changed"/>
+                                                       ToggleButton.Checked="NotificationSettings_Changed"
+                                                       ToggleButton.Unchecked="NotificationSettings_Changed"/>
                             <controls:SettingSwitchRow x:Name="SwitchTrayGpuTemperature"
                                                        Title="GPU Temperature Icon"
-                                                       ToggleButton.Checked="TrayTemperature_Changed"
-                                                       ToggleButton.Unchecked="TrayTemperature_Changed"/>
+                                                       ToggleButton.Checked="NotificationSettings_Changed"
+                                                       ToggleButton.Unchecked="NotificationSettings_Changed"/>
                         </StackPanel>
                     </Border>
 

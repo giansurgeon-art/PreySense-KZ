@@ -30,6 +30,7 @@ namespace PreySense.Frontend.Views
             _loadingUpdatePreference = true;
             var general = Core.Configuration.ConfigurationService.Instance.GetCurrent().General;
             SwitchCheckUpdatesAtStartup.IsChecked = general.CheckForUpdatesAtStartup;
+            SwitchShowOsd.IsChecked = general.ShowOsd;
             SwitchTrayCpuTemperature.IsChecked = general.TrayCpuTemperature;
             SwitchTrayGpuTemperature.IsChecked = general.TrayGpuTemperature;
             _loadingUpdatePreference = false;
@@ -46,13 +47,15 @@ namespace PreySense.Frontend.Views
             Core.Configuration.ConfigurationService.Instance.Update(config => config.General.CheckForUpdatesAtStartup = enabled);
         }
 
-        private void TrayTemperature_Changed(object sender, RoutedEventArgs e)
+        private void NotificationSettings_Changed(object sender, RoutedEventArgs e)
         {
             if (_loadingUpdatePreference) return;
+            bool osd = SwitchShowOsd.IsChecked == true;
             bool cpu = SwitchTrayCpuTemperature.IsChecked == true;
             bool gpu = SwitchTrayGpuTemperature.IsChecked == true;
             Core.Configuration.ConfigurationService.Instance.Update(config =>
             {
+                config.General.ShowOsd = osd;
                 config.General.TrayCpuTemperature = cpu;
                 config.General.TrayGpuTemperature = gpu;
             });

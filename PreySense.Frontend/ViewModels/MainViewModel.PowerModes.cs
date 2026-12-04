@@ -22,6 +22,16 @@ namespace PreySense.Frontend.ViewModels
         private byte _lastAppliedHardwareMode = 0xFF;
         private bool _modeSwitchCooldownActive;
         internal Action<byte, string>? ModeToastPresenter { get; set; }
+        /// <summary>Tests replace the power-source OSD: plugged in, battery %, the mode it applies and its title.</summary>
+        internal Action<bool, int?, byte, string>? PowerToastPresenter { get; set; }
+
+        private void ShowPowerSourceToast(bool pluggedIn, PowerSourceKind source)
+        {
+            byte mode = ProfileManager.SourceProfileMode(ProfileIndexFor(source));
+            int? percent = Services.PowerStatus.BatteryPercent();
+            if (PowerToastPresenter is { } presenter) presenter(pluggedIn, percent, mode, GetModeTitle(mode));
+            else ModeToastWindow.ShowPowerSource(pluggedIn, percent, mode, GetModeTitle(mode));
+        }
 
         internal void NotifyConfirmedPowerMode(byte mode)
         {
