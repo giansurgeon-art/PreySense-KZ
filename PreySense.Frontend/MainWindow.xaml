@@ -414,24 +414,44 @@
             <ColumnDefinition Width="8"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <Border Grid.Column="0" Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Padding="10,7,10,8">
+          <Border Grid.Column="0" Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Padding="10,7,10,8"
+                  Cursor="Hand" MouseLeftButtonUp="PowerCard_Click" AutomationProperties.AutomationId="Dashboard.CpuPowerCard">
             <StackPanel>
               <Grid>
                 <TextBlock Text="CPU" Style="{StaticResource DashboardPillLabelStyle}" HorizontalAlignment="Left" Margin="0" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding CpuGraphText, Mode=OneWay}" HorizontalAlignment="Right"
-                           Style="{StaticResource TelemetryValueTextStyle}" AutomationProperties.AutomationId="Dashboard.CpuGraphText"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <TextBlock Text="{Binding CpuGraphText, Mode=OneWay}" VerticalAlignment="Center"
+                             Style="{StaticResource TelemetryValueTextStyle}" AutomationProperties.AutomationId="Dashboard.CpuGraphText"/>
+                  <!-- Opens the Power window. -->
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.ChevronDown}" Width="14" Height="14" Margin="4,0,-4,0"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" RenderTransformOrigin="0.5,0.5">
+                    <controls:ThemedIcon.RenderTransform>
+                      <RotateTransform Angle="-90"/>
+                    </controls:ThemedIcon.RenderTransform>
+                  </controls:ThemedIcon>
+                </StackPanel>
               </Grid>
               <controls:TelemetryGraph Height="46" Margin="0,6,0,0" Series="{Binding CpuHistory, Mode=OneTime}"
                                        LineBrush="{StaticResource CpuGraphBrush}" UsageBrush="{DynamicResource GraphUsageBrush}"
                                        AutomationProperties.AutomationId="Dashboard.CpuGraph"/>
             </StackPanel>
           </Border>
-          <Border Grid.Column="2" Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Padding="10,7,10,8">
+          <Border Grid.Column="2" Background="{DynamicResource ControlTrackBrush}" CornerRadius="8" Padding="10,7,10,8"
+                  Cursor="Hand" MouseLeftButtonUp="PowerCard_Click" AutomationProperties.AutomationId="Dashboard.GpuPowerCard">
             <StackPanel>
               <Grid>
                 <TextBlock Text="GPU" Style="{StaticResource DashboardPillLabelStyle}" HorizontalAlignment="Left" Margin="0" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding GpuGraphText, Mode=OneWay}" HorizontalAlignment="Right"
-                           Style="{StaticResource TelemetryValueTextStyle}" AutomationProperties.AutomationId="Dashboard.GpuGraphText"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <TextBlock Text="{Binding GpuGraphText, Mode=OneWay}" VerticalAlignment="Center"
+                             Style="{StaticResource TelemetryValueTextStyle}" AutomationProperties.AutomationId="Dashboard.GpuGraphText"/>
+                  <!-- Opens the Power window. -->
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.ChevronDown}" Width="14" Height="14" Margin="4,0,-4,0"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" RenderTransformOrigin="0.5,0.5">
+                    <controls:ThemedIcon.RenderTransform>
+                      <RotateTransform Angle="-90"/>
+                    </controls:ThemedIcon.RenderTransform>
+                  </controls:ThemedIcon>
+                </StackPanel>
               </Grid>
               <controls:TelemetryGraph Height="46" Margin="0,6,0,0" Series="{Binding GpuHistory, Mode=OneTime}"
                                        LineBrush="{StaticResource GpuGraphBrush}" UsageBrush="{DynamicResource GraphUsageBrush}"

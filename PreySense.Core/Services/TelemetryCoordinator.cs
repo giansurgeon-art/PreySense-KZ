@@ -18,7 +18,9 @@ public enum TelemetryDemand
     /// <summary>CPU/GPU temperature icons in the notification area: temperatures only, from the EC.</summary>
     TrayIcons = 1 << 5,
     /// <summary>Keeps the dashboard graphs' last minute while the window is hidden (optional).</summary>
-    GraphHistory = 1 << 6
+    GraphHistory = 1 << 6,
+    /// <summary>The Power window: CPU/GPU power, their limits and throttle reasons.</summary>
+    PowerWindow = 1 << 7
 }
 
 public readonly record struct FrameTelemetry(double? FramesPerSecond, double? FrameTimeMilliseconds, int? ProcessId);
@@ -242,6 +244,9 @@ public static class TelemetryCoordinator
     public static event Action? Heartbeat;
     private static volatile bool _overlayActive;
     private static TelemetryMetrics _overlayMetrics;
+    public const TelemetryMetrics PowerWindowMetrics = TelemetryMetrics.CpuPower | TelemetryMetrics.CpuPowerLimit
+        | TelemetryMetrics.CpuThrottleReasons | TelemetryMetrics.GpuPower | TelemetryMetrics.GpuPowerLimit
+        | TelemetryMetrics.GpuThrottleReasons | TelemetryMetrics.GpuUsage;
     public const TelemetryMetrics TrayTooltipMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
     public const TelemetryMetrics MainWindowMetrics = TelemetryMetrics.Temperatures | TelemetryMetrics.CpuFanRpm | TelemetryMetrics.GpuFanRpm | TelemetryMetrics.DisplayAdapter | TelemetryMetrics.BatteryPower
         | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
@@ -264,6 +269,8 @@ public static class TelemetryCoordinator
                     metrics |= TrayTooltipMetrics;
                 if (demand.HasFlag(TelemetryDemand.TrayIcons))
                     metrics |= TelemetryMetrics.Temperatures;
+                if (demand.HasFlag(TelemetryDemand.PowerWindow))
+                    metrics |= PowerWindowMetrics;
                 if (demand.HasFlag(TelemetryDemand.GraphHistory))
                     metrics |= TelemetryMetrics.Temperatures | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
                 return metrics;
@@ -333,7 +340,7 @@ public static class TelemetryCoordinator
     }
 
     public static bool HasActiveDemand => Volatile.Read(ref _demandMask) != 0 || _overlayActive;
-    public static bool HasUiDemand => _overlayActive || (Volatile.Read(ref _demandMask) & (int)(TelemetryDemand.MainWindow | TelemetryDemand.Overlay | TelemetryDemand.FanWindow | TelemetryDemand.TrayTooltip | TelemetryDemand.GraphHistory)) != 0;
+    public static bool HasUiDemand => _overlayActive || (Volatile.Read(ref _demandMask) & (int)(TelemetryDemand.MainWindow | TelemetryDemand.Overlay | TelemetryDemand.FanWindow | TelemetryDemand.TrayTooltip | TelemetryDemand.GraphHistory | TelemetryDemand.PowerWindow)) != 0;
     public static bool HasFanOnlyDemand => HasActiveDemand && !HasUiDemand;
     public static TelemetryDemand ActiveDemand => (TelemetryDemand)Volatile.Read(ref _demandMask);
 

@@ -163,6 +163,17 @@ public class AllWindowsLoadTests
                         battery.Show(BatteryWindow.Format(new PreySense.Battery.BatteryDetails(90013, 88242, 70224, 16445, 0,
                             false, false, true, false, 30, "LION", "SIMPLO", "AP21A7T", null, null, null), chargeLimitEnabled: true));
                         return battery;
+                    },
+                    () =>
+                    {
+                        // Gaming-like load: CPU near PL1 and limited by power, GPU close to its limit.
+                        var power = new PowerWindow();
+                        power.Show(PowerWindow.Format(PreySense.Core.Services.TelemetrySnapshot.Empty with
+                        {
+                            IsValid = true, CpuPkgPowerWatts = 54.6f, CpuPl1Watts = 55, CpuPl2Watts = 115, CpuThrottleReasons = 0x400,
+                            GpuPowerWatts = 112.4f, GpuPowerLimitWatts = 115f, GpuThrottleReasons = 0x004, GpuUsage = 97
+                        }));
+                        return power;
                     }
                 ];
                 if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })

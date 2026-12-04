@@ -276,6 +276,9 @@ namespace PreySense.Frontend
         private void BatteryCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
             ShowToolWindow<Views.BatteryWindow>();
 
+        private void PowerCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
+            ShowToolWindow<Views.PowerWindow>();
+
         private void FansButton_Click(object sender, RoutedEventArgs e) =>
             ShowToolWindow<Views.FanCurveWindow>();
 

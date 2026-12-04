@@ -61,6 +61,7 @@ namespace PreySense.Frontend
                 items.Add(new TrayMenuItem(T("Overlay"), OverlayBridge.Toggle, Checked: OverlayBridge.IsEnabled));
                 items.Add(new TrayMenuItem(T("Lighting") + "…", () => WithWindow(ShowToolWindow<Views.KeyboardWindow>)));
                 items.Add(new TrayMenuItem(T("Battery…"), () => WithWindow(ShowToolWindow<Views.BatteryWindow>)));
+                items.Add(new TrayMenuItem(T("Power…"), () => WithWindow(ShowToolWindow<Views.PowerWindow>)));
                 items.Add(TrayMenuItem.Separator);
             }
 
