@@ -117,6 +117,36 @@ namespace PreySense.Frontend.ViewModels
 
         private void InitializeRefreshRates() => ApplyRefreshRateSnapshot(ReadRefreshRateSnapshot());
 
+        private int ReadBuiltInRefreshRate()
+        {
+            try { return _hw.GetDisplayRefreshRate(null); }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Could not read panel refresh rate before GPU switch: {ex.Message}");
+                return 0;
+            }
+        }
+
+        // Runs after a confirmed manual DDS switch while the caller holds the display switch lease.
+        private void RestoreBuiltInRefreshRate(int previousHz)
+        {
+            if (previousHz <= 0) return;
+            try
+            {
+                int currentHz = _hw.GetDisplayRefreshRate(null);
+                if (currentHz <= 0 || currentHz == previousHz ||
+                    !_hw.GetSupportedRefreshRates(null).Contains(previousHz))
+                    return;
+
+                if (!_hw.SetDisplayRefreshRate(previousHz, null))
+                    AppLogger.Error($"Could not restore panel refresh rate to {previousHz} Hz after GPU switch.");
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Could not restore panel refresh rate after GPU switch: {ex.Message}");
+            }
+        }
+
         private void ApplyDisplayChoices(IReadOnlyList<DisplayManager.DisplayTargetInfo> displays, string? selectedId)
         {
             var choices = BuildDisplayChoices(displays);

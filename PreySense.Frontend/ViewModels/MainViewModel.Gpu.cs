@@ -230,6 +230,7 @@ namespace PreySense.Frontend.ViewModels
                         await _dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     }
                     if (_hw is ProductionHardwareService) await Task.Run(NvmlHelper.Shutdown);
+                    int panelHz = await Task.Run(ReadBuiltInRefreshRate);
                     var (ok, msg) = await Task.Run(() => _hw.SetDdsMode(targetDdsMode));
                     if (!ok)
                     {
@@ -258,7 +259,11 @@ namespace PreySense.Frontend.ViewModels
                     if (persistPreference)
                         SaveGpuModePreference(muxVal);
                     DiagnosticMessage = $"GPU mode set to {GetGpuModeName(muxVal)}.";
-                    ApplyRefreshRateSnapshot(await Task.Run(ReadRefreshRateSnapshot));
+                    ApplyRefreshRateSnapshot(await Task.Run(() =>
+                    {
+                        RestoreBuiltInRefreshRate(panelHz);
+                        return ReadRefreshRateSnapshot();
+                    }));
                 }
                 finally { System.Windows.Media.RenderOptions.ProcessRenderMode = prevRenderMode; }
             }

@@ -157,6 +157,55 @@ public class GpuDisplayStateTests
         Assert.Contains("already set", vm.DiagnosticMessage);
     }
 
+    [TestMethod]
+    [DataRow(DdsDisplayMode.NvidiaGpuOnly, 60, 60, 1)]
+    [DataRow(DdsDisplayMode.Automatic, 60, 60, 1)]
+    [DataRow(DdsDisplayMode.Automatic, 48, 240, 0)]
+    [DataRow(DdsDisplayMode.NvidiaGpuOnly, 240, 240, 0)]
+    [DataRow(DdsDisplayMode.NvidiaGpuOnly, 0, 240, 0)]
+    public async Task ManualDdsSwitchPreservesThePanelRateWhenSupported(
+        DdsDisplayMode target, int previousHz, int expectedHz, int expectedWrites)
+    {
+        var hardware = new RefreshResetDds(target != DdsDisplayMode.Automatic, previousHz);
+        var vm = CreateDdsViewModel(hardware);
+        var apply = typeof(MainViewModel).GetMethod("ApplyGpuMuxModeCoreAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        await (Task)apply.Invoke(vm, [(int)target, false])!;
+
+        Assert.AreEqual((int)target, vm.ActiveGpuMuxMode);
+        Assert.AreEqual(expectedHz, hardware.Rate);
+        Assert.AreEqual(expectedHz, vm.CurrentRefreshRate);
+        Assert.AreEqual(expectedWrites, hardware.RateWrites);
+    }
+
+    private sealed class RefreshResetDds(bool automatic, int previousHz) : MockHardwareService, IHardwareService
+    {
+        public int Rate = previousHz;
+        public int RateWrites;
+
+        public new DdsStatus? GetDdsStatus() => new(true, automatic,
+            automatic ? DdsActiveMux.Optimus : DdsActiveMux.dGPU, 0, 0);
+
+        public new (bool Success, string Message) SetDdsMode(DdsDisplayMode mode)
+        {
+            automatic = mode == DdsDisplayMode.Automatic;
+            Rate = 240;
+            return (true, "applied");
+        }
+
+        public int GetDisplayRefreshRate(string? displayId) => displayId is null ? Rate : 0;
+        public List<int> GetSupportedRefreshRates(string? displayId) =>
+            displayId is null ? (automatic ? [60, 120, 240] : [30, 48, 60, 120, 240]) : [];
+
+        public bool SetDisplayRefreshRate(int hz, string? displayId)
+        {
+            Assert.IsNull(displayId, "The DDS switch may only retime the internal panel.");
+            RateWrites++;
+            Rate = hz;
+            return true;
+        }
+    }
+
     private sealed class StickyResponseDds : MockHardwareService, IHardwareService
     {
         public int Requests;
