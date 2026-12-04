@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 using PreySense;
@@ -96,41 +95,60 @@ namespace PreySense.Helpers
             return state is >= 1 and <= 4 ? state : null;
         }
 
+        [DllImport("cfgmgr32.dll")]
+        private static extern int CM_Get_DevNode_Status(out uint status, out uint problem, int devInst, uint flags);
+
+        private const uint DN_STARTED = 0x00000008;
+
         /// <summary>
         /// True when NVIDIA is the running display adapter and the Intel or AMD GPU is not.
-        /// A BIOS dGPU-only boot leaves the iGPU in Device Manager with Availability Off Line.
+        /// A BIOS dGPU-only boot leaves the iGPU present but not started. Reads Configuration Manager devnode
+        /// status (no WMI, no driver query), so a sleeping dGPU is not woken.
         /// </summary>
         public static bool IsDiscreteGpuOnlyDisplay()
         {
+            Guid displayGuid = DisplayClassGuid;
+            IntPtr devices = SetupDiGetClassDevs(ref displayGuid, null, IntPtr.Zero, DIGCF_PRESENT);
+            if (devices == IntPtr.Zero || devices == new IntPtr(-1)) return false;
             try
             {
-                bool integratedRunning = false;
-                bool discreteRunning = false;
-                using var searcher = new ManagementObjectSearcher("SELECT PNPDeviceID, Availability FROM Win32_VideoController");
-                using var results = searcher.Get();
-                foreach (ManagementBaseObject item in results)
+                var adapters = new System.Collections.Generic.List<(bool Integrated, bool Discrete, bool Started)>();
+                var info = new SP_DEVINFO_DATA { cbSize = Marshal.SizeOf<SP_DEVINFO_DATA>() };
+                var ids = new byte[4096];
+                for (int index = 0; SetupDiEnumDeviceInfo(devices, index, ref info); index++)
                 {
-                    using (item)
-                    {
-                        string id = (item["PNPDeviceID"] as string ?? "").ToUpperInvariant();
-                        bool running = Convert.ToInt32(item["Availability"] ?? 0) == 3;
-                        if (id.Contains("VEN_8086") || id.Contains("VEN_1002"))
-                            integratedRunning |= running;
-                        else if (id.Contains("VEN_10DE"))
-                            discreteRunning |= running;
-                    }
+                    if (!ReadDeviceProperty(devices, ref info, 1, out _, ids, ids.Length, out int size)) continue;
+                    string id = Encoding.Unicode.GetString(ids, 0, size);
+                    bool integrated = id.Contains("VEN_8086", StringComparison.OrdinalIgnoreCase) ||
+                                      id.Contains("VEN_1002", StringComparison.OrdinalIgnoreCase);
+                    bool discrete = !integrated && id.Contains("VEN_10DE", StringComparison.OrdinalIgnoreCase);
+                    if (!integrated && !discrete) continue;
+                    bool started = CM_Get_DevNode_Status(out uint status, out uint problem, info.devInst, 0) == 0 &&
+                                   problem == 0 && (status & DN_STARTED) != 0;
+                    adapters.Add((integrated, discrete, started));
                 }
-
-                if (discreteRunning || integratedRunning)
-                    return discreteRunning && !integratedRunning;
+                return IsDiscreteOnly(adapters);
             }
             catch (Exception ex)
             {
                 AppLogger.Log($"IsDiscreteGpuOnlyDisplay failed: {ex.Message}");
+                return false;
             }
+            finally { SetupDiDestroyDeviceInfoList(devices); }
+        }
 
-            bool hasIntegrated = HasPresentDisplayDevice("VEN_8086") || HasPresentDisplayDevice("VEN_1002");
-            bool hasDiscrete = HasPresentDisplayDevice("VEN_10DE");
+        /// <summary>NVIDIA started and no integrated GPU started; with nothing started, NVIDIA present and no iGPU.</summary>
+        internal static bool IsDiscreteOnly(System.Collections.Generic.IEnumerable<(bool Integrated, bool Discrete, bool Started)> adapters)
+        {
+            bool integratedStarted = false, discreteStarted = false, hasIntegrated = false, hasDiscrete = false;
+            foreach (var (integrated, discrete, started) in adapters)
+            {
+                hasIntegrated |= integrated;
+                hasDiscrete |= discrete;
+                integratedStarted |= integrated && started;
+                discreteStarted |= discrete && started;
+            }
+            if (integratedStarted || discreteStarted) return discreteStarted && !integratedStarted;
             return hasDiscrete && !hasIntegrated;
         }
 

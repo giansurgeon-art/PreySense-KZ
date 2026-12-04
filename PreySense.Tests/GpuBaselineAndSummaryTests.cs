@@ -14,6 +14,17 @@ public class GpuBaselineAndSummaryTests
     }
 
     [TestMethod]
+    public void DiscreteOnlyDisplayNeedsNvidiaStartedAndTheIntegratedGpuNot()
+    {
+        static bool Only(params (bool, bool, bool)[] adapters) => PreySense.Helpers.DeviceHelper.IsDiscreteOnly(adapters);
+        Assert.IsFalse(Only((true, false, true), (false, true, true)), "Optimus: both started.");
+        Assert.IsTrue(Only((true, false, false), (false, true, true)), "BIOS dGPU only: the iGPU is present but stopped.");
+        Assert.IsFalse(Only((true, false, true), (false, true, false)), "dGPU asleep or disabled.");
+        Assert.IsTrue(Only((false, true, false)), "Nothing started: NVIDIA present and no iGPU.");
+        Assert.IsFalse(Only(), "No display adapters.");
+    }
+
+    [TestMethod]
     public void NvmlDefaultUnitsAreConvertedWithoutAssumingEightyFiveWatts()
     {
         Assert.AreEqual(85, GpuPowerBaseline.FromMilliwatts(85000));
