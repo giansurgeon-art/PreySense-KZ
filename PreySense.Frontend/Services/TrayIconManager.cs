@@ -21,7 +21,7 @@ namespace PreySense.Frontend.Services
         public static TrayMenuItem Separator { get; } = new(string.Empty, IsSeparator: true);
     }
 
-    public sealed class TrayIconManager : IDisposable
+    public sealed partial class TrayIconManager : IDisposable
     {
         private const int WM_USER = 0x0400;
         public const int WM_TRAY_CALLBACK = WM_USER + 2048;
@@ -317,6 +317,7 @@ namespace PreySense.Frontend.Services
             if (_taskbarCreatedMsg != 0 && msg == (int)_taskbarCreatedMsg)
             {
                 AddIcon();
+                ReAddTemperatureIcons();
                 handled = true;
                 return IntPtr.Zero;
             }
@@ -367,6 +368,7 @@ namespace PreySense.Frontend.Services
         {
             if (Volatile.Read(ref _hoverActive) == 1 && !_disposed)
                 UpdateTooltip(FormatTooltip(snapshot));
+            OnTemperatureSnapshot(snapshot);
         }
 
         /// <summary>"PreySense", then one line per device: usage · temperature ("—" when unknown).</summary>
@@ -531,6 +533,7 @@ namespace PreySense.Frontend.Services
             TelemetryCoordinator.SnapshotAvailable -= OnSnapshotAvailable;
             _hoverTimer.Dispose();
             EndHover();
+            RemoveTemperatureIcons();
 
             lock (_nidLock)
             {

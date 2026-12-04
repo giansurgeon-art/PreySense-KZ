@@ -126,6 +126,24 @@
                     <Border Style="{StaticResource OriginalSectionPanelStyle}" CornerRadius="4" Margin="0">
                         <StackPanel>
                             <Grid Style="{StaticResource OriginalSectionTitlePanelStyle}">
+                                <TextBlock Text="Notification Area" Style="{StaticResource OriginalSectionTitleStyle}"/>
+                            </Grid>
+                            <controls:SettingSwitchRow x:Name="SwitchTrayCpuTemperature"
+                                                       Title="CPU Temperature Icon"
+                                                       ToggleButton.Checked="TrayTemperature_Changed"
+                                                       ToggleButton.Unchecked="TrayTemperature_Changed"/>
+                            <controls:SettingSwitchRow x:Name="SwitchTrayGpuTemperature"
+                                                       Title="GPU Temperature Icon"
+                                                       ToggleButton.Checked="TrayTemperature_Changed"
+                                                       ToggleButton.Unchecked="TrayTemperature_Changed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Separator/>
+
+                    <Border Style="{StaticResource OriginalSectionPanelStyle}" CornerRadius="4" Margin="0">
+                        <StackPanel>
+                            <Grid Style="{StaticResource OriginalSectionTitlePanelStyle}">
                                 <TextBlock Text="Updates" Style="{StaticResource OriginalSectionTitleStyle}"/>
                             </Grid>
                             <controls:SettingSwitchRow x:Name="SwitchCheckUpdatesAtStartup"

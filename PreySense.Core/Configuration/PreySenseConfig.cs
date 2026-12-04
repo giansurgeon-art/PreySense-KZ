@@ -111,6 +111,12 @@ namespace PreySense.Core.Configuration
         /// <summary>Look for a newer release once when PreySense starts.</summary>
         public bool CheckForUpdatesAtStartup { get; set; } = true;
 
+        /// <summary>Show the CPU temperature as its own icon in the notification area.</summary>
+        public bool TrayCpuTemperature { get; set; } = true;
+
+        /// <summary>Show the GPU temperature as its own icon in the notification area.</summary>
+        public bool TrayGpuTemperature { get; set; } = true;
+
         public GeneralConfig Clone() => (GeneralConfig)MemberwiseClone();
     }
 

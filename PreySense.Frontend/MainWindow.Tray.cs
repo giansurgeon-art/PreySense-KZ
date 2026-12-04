@@ -57,6 +57,7 @@ namespace PreySense.Frontend
                     items.Add(new TrayMenuItem(T("Refresh Rate"), Children: rates));
                 }
 
+                items.Add(new TrayMenuItem(T("Fans"), Children: FanModeItems(vm)));
                 items.Add(new TrayMenuItem(T("Overlay"), OverlayBridge.Toggle, Checked: OverlayBridge.IsEnabled));
                 items.Add(new TrayMenuItem(T("Lighting") + "…", () => WithWindow(ShowToolWindow<Views.KeyboardWindow>)));
                 items.Add(TrayMenuItem.Separator);
@@ -65,6 +66,57 @@ namespace PreySense.Frontend
             items.Add(new TrayMenuItem(T("Check for Updates"), () => _ = UpdateCheckService.CheckForUpdatesManuallyAsync(null)));
             items.Add(new TrayMenuItem(T("Quit"), QuitApplication));
             return items;
+        }
+
+        /// <summary>Auto / Max / Custom for the active performance mode, as saved in its fan settings.</summary>
+        private static IReadOnlyList<TrayMenuItem> FanModeItems(MainViewModel vm)
+        {
+            static string T(string text) => LocalizationService.Translate(text);
+            byte mode = vm.ActivePowerMode;
+            var store = PreySense.Core.Configuration.ConfigurationService.Instance;
+            int current = FanSettingsFor(store.GetCurrent().Fans, mode).ControlMode;
+
+            TrayMenuItem Item(string name, PreySense.Mode.FanControlMode control) =>
+                new(T(name), () => _ = SetFanControlAsync(vm, mode, control), Checked: current == (int)control, Radio: true);
+            return
+            [
+                Item("Auto", PreySense.Mode.FanControlMode.Auto),
+                Item("Max", PreySense.Mode.FanControlMode.Max),
+                Item("Custom", PreySense.Mode.FanControlMode.Custom),
+            ];
+        }
+
+        private static PreySense.Core.Configuration.ModeFanCurveConfig FanSettingsFor(
+            PreySense.Core.Configuration.FanConfig fans, byte mode) => mode switch
+        {
+            0 => fans.Quiet,
+            6 => fans.Eco,
+            4 => fans.Performance,
+            5 => fans.Turbo,
+            _ => fans.Balanced
+        };
+
+        private static async System.Threading.Tasks.Task SetFanControlAsync(MainViewModel vm, byte mode, PreySense.Mode.FanControlMode control)
+        {
+            try
+            {
+                PreySense.Core.Configuration.ConfigurationService.Instance.Update(config =>
+                    FanSettingsFor(config.Fans, mode).ControlMode = (int)control);
+                if (mode == vm.ActivePowerMode) await vm.ApplyFanProfileAsync();
+            }
+            catch (System.Exception ex)
+            {
+                PreySense.AppLogger.Error($"Tray fan mode change failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>Shows or hides the CPU/GPU temperature tray icons from the saved settings.</summary>
+        private void ApplyTrayTemperatureIcons()
+        {
+            if (_trayIconManager == null) return;
+            var general = PreySense.Core.Configuration.ConfigurationService.Instance.GetCurrent().General;
+            _trayIconManager.SetTemperatureIcons(general.TrayCpuTemperature, general.TrayGpuTemperature,
+                () => PreySense.Core.Hardware.Phn16_73EcTelemetry.ForThisMachine()?.ReadGpuTemperature());
         }
 
         /// <summary>Shows the main window, then runs an action whose prompts or windows belong to it.</summary>

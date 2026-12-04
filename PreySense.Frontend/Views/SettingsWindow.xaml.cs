@@ -28,7 +28,10 @@ namespace PreySense.Frontend.Views
             UpdateUsbChargingLabel();
             LanguageSelector.SelectedIndex = Services.LocalizationService.LanguageIndex;
             _loadingUpdatePreference = true;
-            SwitchCheckUpdatesAtStartup.IsChecked = Core.Configuration.ConfigurationService.Instance.GetCurrent().General.CheckForUpdatesAtStartup;
+            var general = Core.Configuration.ConfigurationService.Instance.GetCurrent().General;
+            SwitchCheckUpdatesAtStartup.IsChecked = general.CheckForUpdatesAtStartup;
+            SwitchTrayCpuTemperature.IsChecked = general.TrayCpuTemperature;
+            SwitchTrayGpuTemperature.IsChecked = general.TrayGpuTemperature;
             _loadingUpdatePreference = false;
             MaxHeight = SystemParameters.WorkArea.Height - 40;
             SettingsScroll.MaxHeight = Math.Max(240, MaxHeight - 56);
@@ -41,6 +44,19 @@ namespace PreySense.Frontend.Views
             if (_loadingUpdatePreference) return;
             bool enabled = SwitchCheckUpdatesAtStartup.IsChecked == true;
             Core.Configuration.ConfigurationService.Instance.Update(config => config.General.CheckForUpdatesAtStartup = enabled);
+        }
+
+        private void TrayTemperature_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_loadingUpdatePreference) return;
+            bool cpu = SwitchTrayCpuTemperature.IsChecked == true;
+            bool gpu = SwitchTrayGpuTemperature.IsChecked == true;
+            Core.Configuration.ConfigurationService.Instance.Update(config =>
+            {
+                config.General.TrayCpuTemperature = cpu;
+                config.General.TrayGpuTemperature = gpu;
+            });
+            Services.TrayIconManager.NotifyTemperatureIconSettingsChanged();
         }
 
         private async void BtnCheckForUpdates_Click(object sender, RoutedEventArgs e)

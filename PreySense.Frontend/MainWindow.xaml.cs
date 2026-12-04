@@ -97,6 +97,8 @@ namespace PreySense.Frontend
             _trayIconManager = new Services.TrayIconManager(hWnd, onOpen: ShowAndRestore, buildMenu: BuildTrayMenu);
             _hwndSource = System.Windows.Interop.HwndSource.FromHwnd(hWnd);
             _hwndSource?.AddHook(_trayIconManager.WndProc);
+            ApplyTrayTemperatureIcons();
+            Services.TrayIconManager.TemperatureIconSettingsChanged += ApplyTrayTemperatureIcons;
             try { _hidArrivalWatcher = new Services.HidDeviceArrivalWatcher(hWnd); } catch { }
 
             IHardwareService hw;
@@ -179,6 +181,7 @@ namespace PreySense.Frontend
             _hidArrivalWatcher = null;
             _keyboardHook?.Dispose();
             _keyboardHook = null;
+            Services.TrayIconManager.TemperatureIconSettingsChanged -= ApplyTrayTemperatureIcons;
             if (_trayIconManager != null)
             {
                 _hwndSource?.RemoveHook(_trayIconManager.WndProc);

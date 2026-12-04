@@ -14,7 +14,9 @@ public enum TelemetryDemand
     FanController = 1 << 2,
     FanWindow = 1 << 3,
     /// <summary>Brief demand while the pointer is over the tray icon, for its usage/temperature tooltip.</summary>
-    TrayTooltip = 1 << 4
+    TrayTooltip = 1 << 4,
+    /// <summary>CPU/GPU temperature icons in the notification area: temperatures only, from the EC.</summary>
+    TrayIcons = 1 << 5
 }
 
 public readonly record struct FrameTelemetry(double? FramesPerSecond, double? FrameTimeMilliseconds, int? ProcessId);
@@ -257,6 +259,8 @@ public static class TelemetryCoordinator
                     metrics |= TelemetryMetrics.Temperatures;
                 if (demand.HasFlag(TelemetryDemand.TrayTooltip))
                     metrics |= TrayTooltipMetrics;
+                if (demand.HasFlag(TelemetryDemand.TrayIcons))
+                    metrics |= TelemetryMetrics.Temperatures;
                 return metrics;
             }
         }

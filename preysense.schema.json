@@ -71,6 +71,19 @@
           "type": "boolean",
           "description": "Enables optional driver-based tuning controls; this is not a measured hardware state.",
           "title": "Hardware Tuning Enabled"
+        },
+        "CheckForUpdatesAtStartup": { "type": "boolean", "default": true },
+        "TrayCpuTemperature": {
+          "type": "boolean",
+          "default": true,
+          "description": "Shows the CPU temperature as its own notification-area icon.",
+          "title": "CPU Temperature Icon"
+        },
+        "TrayGpuTemperature": {
+          "type": "boolean",
+          "default": true,
+          "description": "Shows the GPU temperature as its own notification-area icon.",
+          "title": "GPU Temperature Icon"
         }
       },
       "title": "General"
