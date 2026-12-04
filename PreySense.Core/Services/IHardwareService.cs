@@ -45,6 +45,11 @@ namespace PreySense.Core.Services
         bool SetFanMode(byte cpuMode, byte gpuMode);
         bool SetFanSpeeds(byte cpuPercentage, byte gpuPercentage);
         bool SetStartupFanSpeeds(byte cpuPercentage, byte gpuPercentage) => SetFanSpeeds(cpuPercentage, gpuPercentage);
+        /// <summary>
+        /// True when changing Custom fan requests skips the firmware call (and its machine-wide SMI pause), so a
+        /// curve can send every change instead of batching them.
+        /// </summary>
+        bool FanSpeedChangesAreCheap => false;
         void InvalidateFanTargets() { }
 
         // Battery Control

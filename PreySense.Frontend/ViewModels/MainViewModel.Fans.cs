@@ -287,7 +287,10 @@ public partial class MainViewModel
             int gpuTemp = telemetry.GpuTemp is > 0 and <= 125 ? telemetry.GpuTemp : 0;
             var (cpuRequested, gpuRequested, _) = _fanFollower.EvaluateProfile(
                 telemetry.CpuTemp, gpuTemp, _runningFanProfile, now);
-            var (cpu, gpu) = _fanFollower.SelectDutyForWrite(cpuRequested, gpuRequested, _sentCpuFan, _sentGpuFan, now);
+            // Batch changes only when each write costs a firmware SMI (audio crackle); direct EC writes are free.
+            var (cpu, gpu) = _hw.FanSpeedChangesAreCheap
+                ? (cpuRequested, gpuRequested)
+                : _fanFollower.SelectDutyForWrite(cpuRequested, gpuRequested, _sentCpuFan, _sentGpuFan, now);
             _fanControllerState = FanControllerState.Following;
             if (_sentCpuFan == cpu && _sentGpuFan == gpu) return;
             _fanOverrideActive = true;

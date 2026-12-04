@@ -209,6 +209,28 @@ public class FanModeRuntimeTests
     }
 
     [TestMethod]
+    public void CheapFanWritesSendEveryCurveChangeWithoutBatching()
+    {
+        var hardware = new RecordingFans { FanSpeedChangesAreCheap = true };
+        var vm = Create(hardware);
+        Select(vm, FanControlMode.Custom);
+        Set(vm, "_runningFanProfile", new FanCurveProfile
+        {
+            ControlMode = FanControlMode.Custom,
+            Interpolation = FanCurveInterpolation.Linear,
+            HysteresisCelsius = 0,
+            CpuPoints = [new(50, 40), new(60, 50)],
+            GpuPoints = [new(50, 40), new(60, 50)]
+        });
+        var sample = hardware.GetCurrentTelemetry();
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 50, GpuTemp = 50 });
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 52, GpuTemp = 50 });
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = 51, GpuTemp = 53 });
+
+        CollectionAssert.AreEqual(new[] { "curve:40/40", "curve:42/40", "curve:41/43" }, hardware.Calls);
+    }
+
+    [TestMethod]
     public void FailedCurveWriteReturnsTheFansToAuto()
     {
         var hardware = new RecordingFans { FailCurveWrites = true };
@@ -382,6 +404,7 @@ public class FanModeRuntimeTests
         public bool TryGetPowerMode(out byte mode) { PowerModeReads++; mode = 1; return ModeReadable; }
         public new bool SetFanMode(byte cpuMode, byte gpuMode) { Calls.Add($"mode:{cpuMode}"); return !FailWrites; }
         public bool FailCurveWrites { get; init; }
+        public bool FanSpeedChangesAreCheap { get; init; }
         public new bool SetFanSpeeds(byte cpuPercentage, byte gpuPercentage) { Calls.Add($"curve:{cpuPercentage}/{gpuPercentage}"); return !FailWrites && !FailCurveWrites; }
         public bool SetStartupFanSpeeds(byte cpuPercentage, byte gpuPercentage) { Calls.Add($"startup:{cpuPercentage}/{gpuPercentage}"); return !FailWrites; }
     }

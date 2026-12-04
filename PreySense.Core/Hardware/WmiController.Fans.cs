@@ -59,6 +59,9 @@ public partial class WmiController
         }
     }
 
+    /// <summary>On the verified PHN16-73, Custom request changes are written to the EC without an SMI.</summary>
+    public static bool CustomFanSpeedChangesSkipFirmware => Phn16_73EcTelemetry.DirectCustomFanSpeedsAvailable;
+
     private static bool TrySetCustomFanSpeedsDirect(int cpuSpeed, int gpuSpeed)
     {
         try

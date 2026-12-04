@@ -59,6 +59,7 @@ public sealed class Phn16_73EcTelemetry
         FirmwareSettingsReader.Value?.ReadFanSettings();
     internal static bool TryApplyStartupFanSpeedsForThisMachine(byte cpu, byte gpu, Func<bool> activate) =>
         FirmwareSettingsReader.Value?.TryApplyStartupFanSpeeds(cpu, gpu, activate) == true;
+    internal static bool DirectCustomFanSpeedsAvailable => FirmwareSettingsReader.Value is not null;
     internal static bool TrySetCustomFanSpeedsForThisMachine(byte cpu, byte gpu) =>
         FirmwareSettingsReader.Value?.TrySetCustomFanSpeeds(cpu, gpu) == true;
 
