@@ -206,5 +206,21 @@ Balanced (CPU rise/fall · GPU rise/fall → CPU/GPU RPM):
 - Stage 11 (6400 / 6150) is the ceiling that Custom 100 % and Max reach (measured 6323 / 6073).
 - First stage per mode: Quiet/Eco 60 °C → 1750, Performance CPU 46 °C / GPU 55 °C → 1850, Turbo 55 °C → 2000.
   Every mode drops back to 0 RPM only at 38 °C.
-- Nothing was written. Changing the table would need EC2I data writes, and the table is reloaded on every mode
-  change; upstream has verified such writes only on other models.
+- The dump wrote nothing. The table is reloaded on every operating-mode change.
+
+### Write test
+
+`PreySense.exe --ec-fantable-test <folder>` (2026-12-04, Balanced, both fans in Auto, idle CPU 56-57 °C) refused to
+write unless the live table matched the Balanced snapshot above byte for byte. It then set the CPU target RPM of
+stages 1 and 2 (XRAM `0x0811-0x0812`, `0x081C-0x081D`) to 0 through EC2I and left the GPU targets as a control.
+
+| Phase | CPU °C | CPU fan | GPU fan |
+| --- | --- | --- | --- |
+| Baseline (stage 2) | 56-57 | ~1830 RPM | ~1830 RPM |
+| Modified, 30 s | 57 → 61 | 0 RPM within ~5 s | ~1810 RPM |
+| Restored | 61-62 | restarted ~10 s later | ~1810 RPM |
+
+- Every byte write read back correctly, and the modified table was still in place after 30 s.
+- Restoring the four original bytes returned the exact 132-byte table.
+- So the EC follows a live edit of its stage table on this model and BIOS. A mode change reloads the factory
+  table, so any edit has to be reapplied after each one.
