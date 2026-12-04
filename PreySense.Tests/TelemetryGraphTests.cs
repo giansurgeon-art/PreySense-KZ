@@ -55,6 +55,25 @@ public class TelemetryGraphTests
     }
 
     [TestMethod]
+    [DoNotParallelize]
+    public void HiddenHistoryAsksForTemperaturesAndUsageOnly()
+    {
+        PreySense.Core.Services.TelemetryCoordinator.Reset();
+        try
+        {
+            PreySense.Core.Services.TelemetryCoordinator.SetDemand(PreySense.Core.Services.TelemetryDemand.GraphHistory, true);
+            Assert.AreEqual(PreySense.Core.Services.TelemetryMetrics.Temperatures | PreySense.Core.Services.TelemetryMetrics.CpuUsage
+                | PreySense.Core.Services.TelemetryMetrics.GpuUsage, PreySense.Core.Services.TelemetryCoordinator.RequestedMetrics);
+            Assert.IsTrue(PreySense.Core.Services.TelemetryCoordinator.HasUiDemand, "Usage must come from a fresh sample.");
+        }
+        finally { PreySense.Core.Services.TelemetryCoordinator.Reset(); }
+    }
+
+    [TestMethod]
+    public void HistoryIsKeptByDefault() =>
+        Assert.IsTrue(new PreySense.Core.Configuration.GeneralConfig().KeepGraphHistory);
+
+    [TestMethod]
     [DataRow(52, 12, "52°C · 12%")]
     [DataRow(52, null, "52°C")]
     [DataRow(null, 3, "3%")]

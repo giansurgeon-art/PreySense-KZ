@@ -46,8 +46,11 @@ public partial class MainViewModel
             BatteryPowerText = BatteryStateText = BatteryPercentText = "—";
         BatteryPercentValue = 0;
         CpuGraphText = GpuGraphText = "—";
-        CpuHistory.Clear();
-        GpuHistory.Clear();
+        if (!_keepGraphHistory)
+        {
+            CpuHistory.Clear();
+            GpuHistory.Clear();
+        }
         BatteryGlyph = Glyphs.BatteryUnknown;
         BatteryPowerState = BatteryPowerState.Unavailable;
     }
@@ -79,10 +82,7 @@ public partial class MainViewModel
             ? snapshot.DisplayGpuName : "—";
         if (snapshot.IsValid)
         {
-            int? cpuTemp = snapshot.CpuTemp is > 0 ? snapshot.CpuTemp : null, gpuTemp = snapshot.GpuTemp is > 0 ? snapshot.GpuTemp : null;
-            int? cpuUse = snapshot.CpuUsage is >= 0 ? snapshot.CpuUsage : null, gpuUse = snapshot.GpuUsage is >= 0 ? snapshot.GpuUsage : null;
-            CpuHistory.Add(cpuTemp, cpuUse);
-            GpuHistory.Add(gpuTemp, gpuUse);
+            var (cpuTemp, cpuUse, gpuTemp, gpuUse) = AppendGraphHistory(snapshot);
             CpuGraphText = GraphText(cpuTemp, cpuUse);
             GpuGraphText = GraphText(gpuTemp, gpuUse);
         }
@@ -94,6 +94,40 @@ public partial class MainViewModel
         BatteryPercentValue = battery.PercentValue;
         BatteryGlyph = battery.Glyph;
         BatteryPowerState = battery.State;
+    }
+
+    private (int? CpuTemp, int? CpuUse, int? GpuTemp, int? GpuUse) AppendGraphHistory(TelemetrySnapshot snapshot)
+    {
+        int? cpuTemp = snapshot.CpuTemp is > 0 ? snapshot.CpuTemp : null, gpuTemp = snapshot.GpuTemp is > 0 ? snapshot.GpuTemp : null;
+        int? cpuUse = snapshot.CpuUsage is >= 0 ? snapshot.CpuUsage : null, gpuUse = snapshot.GpuUsage is >= 0 ? snapshot.GpuUsage : null;
+        CpuHistory.Add(cpuTemp, cpuUse);
+        GpuHistory.Add(gpuTemp, gpuUse);
+        return (cpuTemp, cpuUse, gpuTemp, gpuUse);
+    }
+
+    // ---- Optional history while hidden (General.KeepGraphHistory) ----
+    private bool _keepGraphHistory;
+
+    private void StartGraphHistory()
+    {
+        _keepGraphHistory = PreySense.Core.Configuration.ConfigurationService.Instance.GetCurrent().General.KeepGraphHistory;
+        if (!_keepGraphHistory) return;
+        TelemetryCoordinator.SnapshotAvailable += OnGraphHistorySnapshot;
+        TelemetryCoordinator.SetDemand(TelemetryDemand.GraphHistory, true);
+    }
+
+    private void StopGraphHistory()
+    {
+        if (!_keepGraphHistory) return;
+        TelemetryCoordinator.SnapshotAvailable -= OnGraphHistorySnapshot;
+        TelemetryCoordinator.SetDemand(TelemetryDemand.GraphHistory, false);
+    }
+
+    private void OnGraphHistorySnapshot(TelemetrySnapshot snapshot)
+    {
+        // While the window is visible its own handler records the readings.
+        if (_mainWindowTelemetryVisible || _disposed || !snapshot.IsValid || _dispatcher.HasShutdownStarted) return;
+        _dispatcher.BeginInvoke(() => { if (!_mainWindowTelemetryVisible && !_disposed) AppendGraphHistory(snapshot); });
     }
 
     /// <summary>"52°C · 12%", dropping whichever reading is missing.</summary>

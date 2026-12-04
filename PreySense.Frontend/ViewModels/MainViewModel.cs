@@ -132,6 +132,7 @@ namespace PreySense.Frontend.ViewModels
             AttachSessionLifecycleHooks();
 
             _dispatcher = Dispatcher.CurrentDispatcher;
+            if (_hw is not MockHardwareService) StartGraphHistory();
             _hw.PowerModeChanged += OnPowerModeChanged;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             _turboKeyWatcher = new TurboKeyWatcher();
@@ -312,6 +313,7 @@ namespace PreySense.Frontend.ViewModels
             PersistSessionSettings(includeLighting: false);
             DrainSessionPersistence();
             SetMainWindowTelemetryVisible(false);
+            StopGraphHistory();
             // Capture the last edit, including a mode still waiting on the trailing apply.
             // Only explicit shutdown waits: the worker never awaits the dispatcher.
             _lightingDebouncer.Cancel();

@@ -73,6 +73,12 @@
           "title": "Hardware Tuning Enabled"
         },
         "CheckForUpdatesAtStartup": { "type": "boolean", "default": true },
+        "KeepGraphHistory": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keeps recording the dashboard CPU/GPU graphs while PreySense is hidden, so they open with the last minute. GPU usage is read only while the dGPU is awake.",
+          "title": "Keep Graph History"
+        },
         "HideWhenInactive": {
           "type": "boolean",
           "default": false,
