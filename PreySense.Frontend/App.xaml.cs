@@ -48,6 +48,12 @@ namespace PreySense.Frontend
         {
             try
             {
+                if (Services.EcXramDumpCommand.IsInvocation(e.Args))
+                {
+                    ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                    Shutdown(Services.EcXramDumpCommand.Run(e.Args, SingleInstanceMutexName));
+                    return;
+                }
                 if (Services.EcEfnWriteTest.IsInvocation(e.Args))
                 {
                     ShutdownMode = ShutdownMode.OnExplicitShutdown;

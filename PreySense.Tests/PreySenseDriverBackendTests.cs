@@ -515,6 +515,28 @@ public class PreySenseDriverBackendTests
     }
 
     [TestMethod]
+    [DataRow((ushort)0x2E, true)]
+    [DataRow((ushort)0x2F, true)]
+    [DataRow((ushort)0x4E, true)]
+    [DataRow((ushort)0x4F, true)]
+    [DataRow((ushort)0x62, false)]   // ACPI EC data port
+    [DataRow((ushort)0x66, false)]   // ACPI EC command port
+    [DataRow((ushort)0xB2, false)]   // software SMI port
+    [DataRow((ushort)0xCF9, false)]  // reset control
+    public void IoPorts_OnlyTheSuperIoPairsAreReachable(ushort port, bool allowed)
+    {
+        var mockOps = new MockDriverDeviceOps();
+        using var backend = new PreySenseDriverBackend("PreySenseDriver", mockOps);
+        Assert.IsTrue(backend.Initialize(out var error), error);
+
+        backend.WriteIoPortByte(port, 0x20);
+        backend.ReadIoPortByte(port, out _);
+
+        Assert.AreEqual(allowed, mockOps.RecordedIoctls.Any(call =>
+            call.Code is PreySenseDriverBackend.IOCTL_PORT_WRITE or PreySenseDriverBackend.IOCTL_PORT_READ));
+    }
+
+    [TestMethod]
     public void IDisposable_ClosesHandleAndPreventsSubsequentCalls()
     {
         var mockOps = new MockDriverDeviceOps();

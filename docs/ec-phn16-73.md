@@ -163,3 +163,48 @@ PreySense therefore changes the Custom requests on this model, board and BIOS th
 run in Custom (`0xAF0 = 0x0F` and both `0x564` ownership bits set). It writes the cached requests first, so a firmware
 reload applies the same values, then `EFN1`/`EFN2`, and reads them back. Any other state, a failed write or a failed
 readback uses the WMI call. Entering Custom, leaving it and operating-mode changes still use WMI.
+
+## Factory fan stage table (EC XRAM 0x0800, read through ITE EC2I)
+
+The EC is an ITE part (Super I/O chip ID `0x5570` at `0x2E`/`0x2F`). `PreySense.exe --ec-xram-dump <folder>`
+(2026-12-04, BIOS V1.28) read its XRAM through EC2I, read-only. The memory window at `0xFE800000` mirrors XRAM
+`0x400-0x7FF` and `0x900-0xFFF`; `0x000-0x3FF` and `0x800-0x8FF` read `0xFF` there, which is why the earlier window
+research found no table. Two full XRAM reads differed in only 37 live bytes (sensors and counters); the table
+region was identical.
+
+XRAM `0x0800-0x0883` holds 12 records of 11 bytes, the same layout upstream documents for the PHN16S-71. It is
+reloaded on every operating-mode change: Quiet and Eco share one table, Balanced, Performance and Turbo each have
+their own.
+
+| Byte | Meaning (inferred from the five tables) |
+| --- | --- |
+| 0 | Stage index 0-11 |
+| 1 | `0x05` for stages that can advance, `0xFF` otherwise (transition counter/delay) |
+| 2, 3 | CPU rise threshold (to the next stage) and fall threshold (to the previous stage), °C; 127 = never |
+| 4, 5 | GPU rise and fall thresholds, °C |
+| 6-7, 8-9 | CPU and GPU target RPM, big-endian |
+| 10 | Flag, `01` on the lower stages, `00` above |
+
+Balanced (CPU rise/fall · GPU rise/fall → CPU/GPU RPM):
+
+| Stage | CPU °C | GPU °C | RPM |
+| --- | --- | --- | --- |
+| 0 | 54 / – | 53 / – | 0 / 0 |
+| 1 | 59 / 38 | 58 / 38 | 1750 / 1750 |
+| 2 | 64 / 53 | 63 / 52 | 1850 / 1850 |
+| 3 | 68 / 58 | 68 / 57 | 2000 / 2000 |
+| 4 | 72 / 63 | 72 / 62 | 2150 / 2200 |
+| 5 | 75 / 67 | 76 / 67 | 2350 / 2350 |
+| 6 | 78 / 71 | 79 / 71 | 2550 / 2600 |
+| 7 | – / 74 | 82 / 75 | 2850 / 2900 |
+| 8-10 | – / 127 | – / 78 | 3000 / 3000 |
+| 11 | – | – | 6400 / 6150 (Custom 100 % / Max ceiling) |
+
+- The fans start at 1750 RPM when the CPU reaches 54 °C or the GPU 53 °C, and return to 0 RPM only after both
+  fall to 38 °C. An idle CPU at 55-60 °C therefore never lets them stop.
+- Stage 1 targets match the Custom 0 % floors measured above (Balanced ~1750, Performance ~1850, Turbo ~2000).
+- Stage 11 (6400 / 6150) is the ceiling that Custom 100 % and Max reach (measured 6323 / 6073).
+- First stage per mode: Quiet/Eco 60 °C → 1750, Performance CPU 46 °C / GPU 55 °C → 1850, Turbo 55 °C → 2000.
+  Every mode drops back to 0 RPM only at 38 °C.
+- Nothing was written. Changing the table would need EC2I data writes, and the table is reloaded on every mode
+  change; upstream has verified such writes only on other models.

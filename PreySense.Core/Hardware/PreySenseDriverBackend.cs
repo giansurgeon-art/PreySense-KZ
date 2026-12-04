@@ -18,6 +18,8 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
     public const uint IOCTL_MSR_WRITE  = 0x8000644C;
     public const uint IOCTL_PHYS_READ  = 0x80006498;
     public const uint IOCTL_PHYS_WRITE = 0x8000649C;
+    public const uint IOCTL_PORT_READ  = 0x80006430;
+    public const uint IOCTL_PORT_WRITE = 0x80006434;
 
     // The driver itself writes any MSR and any physical address (it is TechPowerUp's ThrottleStop driver,
     // CVE-2025-7771), so this backend only lets through the writes PreySense makes. Everything else is refused
@@ -280,6 +282,39 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
             MemoryMarshal.Write(inBuf[4..], in value);
 
             return _deviceOps.DeviceIoControl(IOCTL_MSR_WRITE, inBuf, Span<byte>.Empty, out _);
+        }
+    }
+
+    /// <summary>The only I/O ports PreySense touches: the ITE Super I/O index/data pairs used for EC2I reads.</summary>
+    internal static bool IsIoPortAllowed(ushort port) => port is 0x2E or 0x2F or 0x4E or 0x4F;
+
+    internal bool ReadIoPortByte(ushort port, out byte value)
+    {
+        value = 0;
+        if (!IsIoPortAllowed(port)) return false;
+        lock (_lock)
+        {
+            if (_disposed || !IsInitialized) return false;
+            Span<byte> input = stackalloc byte[2];
+            MemoryMarshal.Write(input, in port);
+            Span<byte> output = stackalloc byte[1];
+            if (!_deviceOps.DeviceIoControl(IOCTL_PORT_READ, input, output, out uint count) || count != 1) return false;
+            value = output[0];
+            return true;
+        }
+    }
+
+    internal bool WriteIoPortByte(ushort port, byte value)
+    {
+        if (!IsIoPortAllowed(port)) return false;
+        lock (_lock)
+        {
+            if (_disposed || !IsInitialized) return false;
+            // Input buffer: uint16 port, two padding bytes, then the value.
+            Span<byte> input = stackalloc byte[5];
+            MemoryMarshal.Write(input[..2], in port);
+            input[4] = value;
+            return _deviceOps.DeviceIoControl(IOCTL_PORT_WRITE, input, Span<byte>.Empty, out _);
         }
     }
 
