@@ -69,7 +69,18 @@ namespace PreySense.Tests
         }
 
         [TestMethod]
-        public void Test_TrayIconManager_MessageHandling_And_Dispose()
+        [DataRow(1001, 0x0202)]
+        [DataRow(1001, 0x0203)]
+        [DataRow(1002, 0x0202)]
+        [DataRow(1002, 0x0203)]
+        [DataRow(1003, 0x0202)]
+        [DataRow(1003, 0x0203)]
+        [DataRow(1001, 0x0400)]
+        [DataRow(1002, 0x0400)]
+        [DataRow(1003, 0x0400)]
+        [DataRow(1001, 0x0401)]
+        [DataRow(0, 0x0202)] // Legacy callback: lParam contains only the event.
+        public void TrayActivationOpensWindow(int iconId, int notification)
         {
             bool openCalled = false;
             using var tray = new TrayIconManager(
@@ -78,14 +89,11 @@ namespace PreySense.Tests
                 buildMenu: static () => []
             );
 
-            // Simulate double click message
             bool handled = false;
-            const int WM_TRAY_CALLBACK = 0x0400 + 2048;
-            const int WM_LBUTTONDBLCLK = 0x0203;
-
-            tray.WndProc(IntPtr.Zero, WM_TRAY_CALLBACK, IntPtr.Zero, (IntPtr)WM_LBUTTONDBLCLK, ref handled);
-            Assert.IsTrue(handled, "Double-click message must be handled");
-            Assert.IsTrue(openCalled, "onOpen callback must be invoked on double-click");
+            var lParam = (IntPtr)((iconId << 16) | notification);
+            tray.WndProc(IntPtr.Zero, TrayIconManager.WM_TRAY_CALLBACK, IntPtr.Zero, lParam, ref handled);
+            Assert.IsTrue(handled);
+            Assert.IsTrue(openCalled);
         }
 
         [TestMethod]

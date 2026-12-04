@@ -37,6 +37,9 @@ namespace PreySense.Frontend.Services
         private const int NIF_SHOWTIP = 0x00000080; // version 4 hides the standard tooltip without it
 
         private const int NOTIFYICON_VERSION_4 = 4;
+        private const uint MSGFLT_ALLOW = 1;
+        private const int NIN_SELECT = WM_USER;
+        private const int NIN_KEYSELECT = WM_USER + 1;
 
         private const int WM_MOUSEMOVE = 0x0200;
         private const int WM_LBUTTONUP = 0x0202;
@@ -153,6 +156,9 @@ namespace PreySense.Frontend.Services
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
         private static extern uint RegisterWindowMessage(string lpString);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool ChangeWindowMessageFilterEx(IntPtr hWnd, uint message, uint action, IntPtr changeInfo);
+
         [DllImport("user32.dll")]
         private static extern IntPtr CreatePopupMenu();
 
@@ -236,6 +242,10 @@ namespace PreySense.Frontend.Services
             _hoverTimer = new Timer(_ => EndHover(), null, Timeout.Infinite, Timeout.Infinite);
 
             ApplyMenuTheme(ThemeManager.IsLightTheme);
+
+            // Explorer runs at medium integrity even when the startup task runs PreySense elevated.
+            if (_hWnd != IntPtr.Zero && !ChangeWindowMessageFilterEx(_hWnd, WM_TRAY_CALLBACK, MSGFLT_ALLOW, IntPtr.Zero))
+                PreySense.AppLogger.Error($"Failed to allow tray notifications: {Marshal.GetLastWin32Error()}");
 
             InitTrayIcon();
             TelemetryCoordinator.SnapshotAvailable += OnSnapshotAvailable;
@@ -325,7 +335,7 @@ namespace PreySense.Frontend.Services
             if (msg == WM_TRAY_CALLBACK)
             {
                 uint evt = (uint)(lParam.ToInt64() & 0xFFFF);
-                if (evt == WM_LBUTTONUP || evt == WM_LBUTTONDBLCLK)
+                if (evt is WM_LBUTTONUP or WM_LBUTTONDBLCLK or NIN_SELECT or NIN_KEYSELECT)
                 {
                     _onOpen?.Invoke();
                     handled = true;
