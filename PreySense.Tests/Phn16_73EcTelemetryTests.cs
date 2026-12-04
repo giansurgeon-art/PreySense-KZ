@@ -224,6 +224,49 @@ public class Phn16_73EcTelemetryTests
     }
 
     [TestMethod]
+    public void CustomFanSpeedsAreWrittenToTheCacheThenTheAppliedRequests()
+    {
+        var memory = new Memory();
+        memory.Set(0x58, 62);
+        memory.Set(0x5F0, 0x0F);
+        memory.Set(0x64, 0x71);
+        var source = new Phn16_73EcTelemetry(memory);
+
+        Assert.IsTrue(source.TrySetCustomFanSpeeds(44, 22));
+        CollectionAssert.AreEqual(new (ulong, byte)[] { (0x5F1, 44), (0x5F2, 22), (0x49, 44), (0x4A, 22) }, memory.Writes);
+    }
+
+    [TestMethod]
+    [DataRow(0x05, 0x41)]   // both Auto
+    [DataRow(0x0A, 0x71)]   // both Max
+    [DataRow(0x0D, 0x71)]   // CPU Custom, GPU Max
+    [DataRow(0x0F, 0x41)]   // mirror says Custom but the firmware is not running Custom
+    [DataRow(0x0F, 0x51)]   // only one ownership bit
+    public void CustomFanSpeedsAreNotWrittenUnlessBothFansRunInCustom(int mode, int ownership)
+    {
+        var memory = new Memory();
+        memory.Set(0x58, 62);
+        memory.Set(0x5F0, (byte)mode);
+        memory.Set(0x64, (byte)ownership);
+        var source = new Phn16_73EcTelemetry(memory);
+
+        Assert.IsFalse(source.TrySetCustomFanSpeeds(44, 22));
+        Assert.IsEmpty(memory.Writes);
+    }
+
+    [TestMethod]
+    public void CustomFanSpeedsReportFailureWhenAWriteFailsSoWmiIsUsed()
+    {
+        var memory = new Memory { UnwritableOffset = 0x4A };
+        memory.Set(0x58, 62);
+        memory.Set(0x5F0, 0x0F);
+        memory.Set(0x64, 0x71);
+        var source = new Phn16_73EcTelemetry(memory);
+
+        Assert.IsFalse(source.TrySetCustomFanSpeeds(44, 22));
+    }
+
+    [TestMethod]
     public void RetriesWhenTheTachometerHighByteChangesDuringARead()
     {
         var memory = new Memory();

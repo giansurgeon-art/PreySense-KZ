@@ -59,6 +59,19 @@ public partial class WmiController
         }
     }
 
+    private static bool TrySetCustomFanSpeedsDirect(int cpuSpeed, int gpuSpeed)
+    {
+        try
+        {
+            return Phn16_73EcTelemetry.TrySetCustomFanSpeedsForThisMachine((byte)cpuSpeed, (byte)gpuSpeed);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error($"Direct EC fan speed write failed, using WMI: {ex.Message}");
+            return false;
+        }
+    }
+
     public bool SetFanControlWmi(int mode, int cpuSpeed = 50, int gpuSpeed = 50)
     {
         lock (_lock)
@@ -75,6 +88,13 @@ public partial class WmiController
             bool force = mode != _lastSetFanMode;
             if (!force && (mode != 2 || cpuSpeed == _lastSetCpuSpeed && gpuSpeed == _lastSetGpuSpeed))
                 return true;
+            // Already in Custom: on the verified PHN16-73 the new requests go straight to the EC, without an SMI.
+            if (!force && TrySetCustomFanSpeedsDirect(cpuSpeed, gpuSpeed))
+            {
+                _lastSetCpuSpeed = cpuSpeed;
+                _lastSetGpuSpeed = gpuSpeed;
+                return true;
+            }
             if (force && !SetFanBehavior((byte)mode)) return false;
             if (mode == 2)
             {

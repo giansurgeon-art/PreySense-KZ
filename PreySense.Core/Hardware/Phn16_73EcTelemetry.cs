@@ -16,7 +16,13 @@ public sealed class Phn16_73EcTelemetry
     internal const ulong GpuFanRequestAddress = EramBase + GpuFanRequestOffset;
     private const ulong CpuAppliedFanRequestOffset = 0x49; // EFN1
     private const ulong GpuAppliedFanRequestOffset = 0x4A; // EFN2
+    internal const ulong CpuAppliedFanRequestAddress = EramBase + CpuAppliedFanRequestOffset;
+    internal const ulong GpuAppliedFanRequestAddress = EramBase + GpuAppliedFanRequestOffset;
     private const int BothFansAuto = 0x05;
+    private const int BothFansCustom = 0x0F;
+    // 0x564 bits 4-5 are set while the firmware runs the fans from the Custom requests (0x41 Auto, 0x71 Custom).
+    private const ulong CustomOwnershipOffset = 0x64;
+    private const int CustomOwnershipMask = 0x30;
     private const ulong CpuTemperatureOffset = 0x58;
     private const ulong GpuTemperatureOffset = 0x59;
     private const ulong CpuRpmOffset = 0x5C;
@@ -53,6 +59,8 @@ public sealed class Phn16_73EcTelemetry
         FirmwareSettingsReader.Value?.ReadFanSettings();
     internal static bool TryApplyStartupFanSpeedsForThisMachine(byte cpu, byte gpu, Func<bool> activate) =>
         FirmwareSettingsReader.Value?.TryApplyStartupFanSpeeds(cpu, gpu, activate) == true;
+    internal static bool TrySetCustomFanSpeedsForThisMachine(byte cpu, byte gpu) =>
+        FirmwareSettingsReader.Value?.TrySetCustomFanSpeeds(cpu, gpu) == true;
 
     private static Phn16_73EcTelemetry? CreateFirmwareSettingsReader()
     {
@@ -151,6 +159,24 @@ public sealed class Phn16_73EcTelemetry
                 RestoreStagedFanRequest(GpuFanRequestOffset, gpu, previousGpu);
             }
         }
+    }
+
+    /// <summary>
+    /// Changes the Custom requests of both fans without the WMI call (and its firmware SMI pause). Only while
+    /// both fans already run in Custom. On BIOS V1.28 the firmware keeps a direct write to the applied requests
+    /// EFN1/EFN2 and the fans follow it (docs/ec-phn16-73.md). The cached requests are written first so a firmware
+    /// reload, such as re-entering Custom, applies the same values. False means the caller must use WMI.
+    /// </summary>
+    internal bool TrySetCustomFanSpeeds(byte cpu, byte gpu)
+    {
+        if (cpu > 100 || gpu > 100 || ReadSettingByte(FanModeOffset) != BothFansCustom ||
+            ReadEcByte(CustomOwnershipOffset) is not int ownership ||
+            (ownership & CustomOwnershipMask) != CustomOwnershipMask)
+            return false;
+
+        return WriteEcByte(CpuFanRequestOffset, cpu) && WriteEcByte(GpuFanRequestOffset, gpu) &&
+               WriteEcByte(CpuAppliedFanRequestOffset, cpu) && WriteEcByte(GpuAppliedFanRequestOffset, gpu) &&
+               ReadEcByte(CpuAppliedFanRequestOffset) == cpu && ReadEcByte(GpuAppliedFanRequestOffset) == gpu;
     }
 
     private void RestoreStagedFanRequest(ulong offset, byte staged, int original)

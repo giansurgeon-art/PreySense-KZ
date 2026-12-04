@@ -139,3 +139,27 @@ method directly still enters SMM. The generic fan `_FSL` methods in the loaded t
 multiple commands and data values through an EC channel also used by ACPI for other platform functions. A raw
 port replay has no verified way to serialize that transaction with those callers. The verified startup path retains
 the OEM activation command.
+
+## Changing Custom requests without WMI
+
+Two runs of `PreySense.exe --ec-efn-test` on 2026-12-03 (BIOS V1.28, idle, Balanced) entered Custom 30/30 once
+over WMI and then wrote the applied requests `EFN1` (`0x549`) and `EFN2` (`0x54A`) directly. Each run sampled the
+EC every 500 ms for 107 s without WMI.
+
+| Direct write | Settled RPM (CPU / GPU) | Held |
+| --- | --- | --- |
+| Custom 30/30 over WMI | 3129 / 3075 | — |
+| `EFN` 70/70 | ~4980 / ~4780 | 25 s |
+| `EFN` 20/20 | ~2775 / ~2755 | 30 s |
+| `EFN` 70/30 | ~4990 / ~3100 | 40 s |
+
+- The firmware never overwrote `EFN1`/`EFN2`, and `0x564` stayed `0x71` (bits 4-5: Custom) throughout.
+- The fans followed each value within 5-8 s, each fan independently. A WMI RPM read afterwards agreed.
+- The cached requests `0xAF1`/`0xAF2` kept the WMI value (30); a direct write does not update them.
+- A concurrent StallProbe saw no machine-wide pause at any of the three direct writes. Its only pause (15.75 ms)
+  was the final WMI call that restored Auto.
+
+PreySense therefore changes the Custom requests on this model, board and BIOS through the EC once both fans already
+run in Custom (`0xAF0 = 0x0F` and both `0x564` ownership bits set). It writes the cached requests first, so a firmware
+reload applies the same values, then `EFN1`/`EFN2`, and reads them back. Any other state, a failed write or a failed
+readback uses the WMI call. Entering Custom, leaving it and operating-mode changes still use WMI.

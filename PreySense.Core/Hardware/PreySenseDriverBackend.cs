@@ -27,9 +27,14 @@ public sealed class PreySenseDriverBackend : ICpuDriverBackend, IPhysicalMemoryB
     /// <summary>MCHBAR power-limit registers (PL1, PL2), relative to the MCHBAR this backend discovered itself.</summary>
     private static readonly ulong[] WritableMchbarOffsets =
         [CpuPowerLimitController.MMIO_PL1_OFFSET, CpuPowerLimitController.MMIO_PL2_OFFSET];
-    /// <summary>PHN16-73 EC cache bytes for the CPU and GPU Custom fan requests.</summary>
+    /// <summary>
+    /// PHN16-73 EC bytes: the cached CPU and GPU Custom fan requests, and the applied requests EFN1/EFN2.
+    /// </summary>
     private static readonly ulong[] WritablePhysicalBytes =
-        [Phn16_73EcTelemetry.CpuFanRequestAddress, Phn16_73EcTelemetry.GpuFanRequestAddress];
+    [
+        Phn16_73EcTelemetry.CpuFanRequestAddress, Phn16_73EcTelemetry.GpuFanRequestAddress,
+        Phn16_73EcTelemetry.CpuAppliedFanRequestAddress, Phn16_73EcTelemetry.GpuAppliedFanRequestAddress,
+    ];
 
     private readonly string _serviceName;
     private readonly string _devicePath;

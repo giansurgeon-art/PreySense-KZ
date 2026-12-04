@@ -499,9 +499,11 @@ public class PreySenseDriverBackendTests
     [DataRow(0xFE800AF1UL, true)]   // CPU fan request cache
     [DataRow(0xFE800AF2UL, true)]   // GPU fan request cache
     [DataRow(0xFE800AF0UL, false)]  // fan mode flags
-    [DataRow(0xFE800549UL, false)]  // EFN1
+    [DataRow(0xFE800549UL, true)]   // EFN1 (applied CPU request)
+    [DataRow(0xFE80054AUL, true)]   // EFN2 (applied GPU request)
+    [DataRow(0xFE800564UL, false)]  // Custom ownership / USB charging flags
     [DataRow(0x1000UL, false)]
-    public void WritePhysicalByte_OnlyTheEcFanRequestCacheIsWritable(ulong address, bool allowed)
+    public void WritePhysicalByte_OnlyTheEcFanRequestBytesAreWritable(ulong address, bool allowed)
     {
         var mockOps = new MockDriverDeviceOps();
         using var backend = new PreySenseDriverBackend("PreySenseDriver", mockOps);
