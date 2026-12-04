@@ -25,7 +25,7 @@ namespace PreySense.Frontend.Views
         private const int WsExNoActivate = 0x08000000;
         private const uint MonitorDefaultToNearest = 2;
         // Vertical position of the pill's center, as a share of the work area's height from the top.
-        private const double VerticalCenterFraction = 0.22;
+        private const double VerticalCenterFraction = 0.10;
 
         private static readonly Duration EnterDuration = new(TimeSpan.FromMilliseconds(280));
         private static readonly Duration FadeInDuration = new(TimeSpan.FromMilliseconds(170));
