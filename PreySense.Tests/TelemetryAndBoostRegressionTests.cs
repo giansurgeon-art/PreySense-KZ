@@ -19,6 +19,7 @@ public class TelemetryAndBoostRegressionTests
     {
         var vm = (MainViewModel)RuntimeHelpers.GetUninitializedObject(typeof(MainViewModel));
         Set(vm, "<AvailableRefreshRates>k__BackingField", new System.Collections.ObjectModel.ObservableCollection<string>());
+        Set(vm, "<AvailableDisplays>k__BackingField", new System.Collections.ObjectModel.ObservableCollection<DisplayChoice>());
         Set(vm, "_hw", hardware);
         Set(vm, "_dispatcher", Dispatcher.CurrentDispatcher);
         Set(vm, "_fanControlGate", new object());
@@ -123,10 +124,15 @@ public class TelemetryAndBoostRegressionTests
         hardware.DdsReads = 0;
         hardware.RefreshRateReads = 0;
 
+        // Apply inline, as on the UI thread. With a dispatcher, whether the readings were applied inline (and
+        // could throw here) or queued (and any error swallowed) depended on whether the read finished before the
+        // await, which made this test fail only now and then.
+        Set(vm, "_dispatcher", null!);
         await vm.RefreshDisplayAndDdsStateAsync();
 
         Assert.IsGreaterThanOrEqualTo(1, hardware.DdsReads, "RefreshDisplayAndDdsStateAsync must query DDS status.");
         Assert.IsGreaterThanOrEqualTo(1, hardware.RefreshRateReads, "RefreshDisplayAndDdsStateAsync must query display refresh rate.");
+        Assert.AreEqual(new MockHardwareService().GetDisplayRefreshRate(), vm.CurrentRefreshRate, "The readings must be applied.");
     }
 
     private sealed class RecordingHardware : MockHardwareService, IHardwareService
