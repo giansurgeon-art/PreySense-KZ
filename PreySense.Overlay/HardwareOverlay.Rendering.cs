@@ -192,6 +192,7 @@ namespace PreySense.Overlay
         private void EnsureFonts(float sc)
         {
             if (sc == _lastScale) return;
+            ClearMeasuredTextWidths();
             _font?.Dispose();
             _rpmFont?.Dispose();
             _unitFont?.Dispose();
@@ -269,7 +270,27 @@ namespace PreySense.Overlay
             if (brush != null)
                 g.DrawString(text.Unit, unitFont, brush, new PointF(origin.X + unitOffset, origin.Y), format);
 
-            return unitOffset + g.MeasureString(text.Unit, unitFont, 1000, format).Width;
+            return unitOffset + MeasureCachedTextWidth(g, text.Unit, unitFont);
+        }
+
+        // Units, labels and headers repeat every paint; values change and are measured fresh.
+        private readonly System.Collections.Generic.Dictionary<(Font Font, string Text), float> _measuredTextWidths = new();
+
+        private float MeasureCachedTextWidth(Graphics g, string text, Font font)
+        {
+            lock (_measuredTextWidths)
+            {
+                if (_measuredTextWidths.TryGetValue((font, text), out float cached)) return cached;
+                if (_measuredTextWidths.Count >= 64) _measuredTextWidths.Clear();
+                float width = g.MeasureString(text, font, 1000, StringFormat.GenericTypographic).Width;
+                _measuredTextWidths[(font, text)] = width;
+                return width;
+            }
+        }
+
+        private void ClearMeasuredTextWidths()
+        {
+            lock (_measuredTextWidths) _measuredTextWidths.Clear();
         }
 
         private static readonly object MeasureLock = new();

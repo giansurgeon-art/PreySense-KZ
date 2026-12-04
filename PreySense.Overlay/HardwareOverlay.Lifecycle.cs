@@ -142,6 +142,7 @@ public partial class HardwareOverlay
         PreySense.Core.Services.TelemetryCoordinator.SetDemand(PreySense.Core.Services.TelemetryDemand.Overlay, false);
         PreySense.Core.Services.TelemetryCoordinator.SetOverlayMetrics(PreySense.Core.Services.TelemetryMetrics.None);
         _dragModeActive = false; _dragging = false; _fps?.Dispose(); _fps = null; ResetFpsDisplayState();
+        ClearMeasuredTextWidths();
         _font?.Dispose(); _font = null; _rpmFont?.Dispose(); _rpmFont = null; _unitFont?.Dispose(); _unitFont = null;
         _fpsBold?.Dispose(); _fpsBold = null;
         _lastScale = 0f; base.Hide();

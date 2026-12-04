@@ -221,7 +221,7 @@ public partial class HardwareOverlay
         lock (MeasureLock)
         {
             Graphics graphics = GetMeasureGraphics();
-            int DeviceWidth(string device) => (int)Math.Ceiling(graphics.MeasureString(device, _font!, 1000, format).Width);
+            int DeviceWidth(string device) => (int)Math.Ceiling(MeasureCachedTextWidth(graphics, device, _font!));
             deviceWidth = _showHeaders ? Math.Max(DeviceWidth("CPU"), DeviceWidth("GPU")) : 0;
             if (_showHeaders && !verticalLayout && cells.Count > 0)
                 labelColW = deviceWidth;
@@ -235,7 +235,7 @@ public partial class HardwareOverlay
                 if (showMetricLabels)
                 {
                     string label = DescriptiveLabel(metric, isGpu);
-                    int labelWidth = (int)Math.Ceiling(graphics.MeasureString(label, _font!, 1000, format).Width);
+                    int labelWidth = (int)Math.Ceiling(MeasureCachedTextWidth(graphics, label, _font!));
                     labelColW = Math.Max(labelColW, labelWidth);
                 }
 
@@ -336,7 +336,7 @@ public partial class HardwareOverlay
                     for (int c = 0; c < gridCols; c++)
                     {
                         if (DeviceOf(cells.Where(cell => cell.Col == c)) is not { } device) continue;
-                        float w = graphics.MeasureString(device.Text, _font!, 1000, format).Width;
+                        float w = MeasureCachedTextWidth(graphics, device.Text, _font!);
                         // Right-aligned like the values below it.
                         headers.Add(new(device.Text, device.IsGpu, colX[c] + valueWidths[c] - w, cardPadY));
                     }
