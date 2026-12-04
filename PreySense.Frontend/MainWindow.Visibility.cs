@@ -99,10 +99,23 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
             if (_isExplicitExit || App.SuppressAutoHide || !IsVisible || !_visibilitySession.CanAutoHide(revision)) return;
-            if (_visibilitySession.ShouldAutoHide(revision, IsApplicationForeground(GetForegroundWindow())))
+            bool? foreground = IsApplicationForeground(GetForegroundWindow());
+            if (!HideWhenInactive)
+            {
+                // PreySense stays open while another app is used; it only drops the topmost flag it took to
+                // come to the front, so other windows can cover it.
+                if (foreground == false) SetApplicationTopmost(false);
+                return;
+            }
+            if (_visibilitySession.ShouldAutoHide(revision, foreground))
                 HideApplicationWindowsForAutoHide();
         });
     }
+
+    /// <summary>Hide to the tray when another app takes the focus (off by default: only close, minimize or the
+    /// Predator key hide PreySense).</summary>
+    private static bool HideWhenInactive =>
+        PreySense.Core.Configuration.ConfigurationService.Instance.GetCurrent().General.HideWhenInactive;
 
     private static void SetApplicationTopmost(bool topmost)
     {

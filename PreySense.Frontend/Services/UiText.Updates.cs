@@ -12,6 +12,7 @@ internal static partial class UiText
             ("Check", "检查", "जाँचें", "Buscar", "Rechercher", "Denetle"),
             ("Notifications", "通知", "सूचनाएँ", "Notificaciones", "Notifications", "Bildirimler"),
             ("On", "开启", "चालू", "Activado", "Activé", "Açık"),
+            ("Hide When Another Window Is Focused", "切换到其他窗口时隐藏", "दूसरी विंडो पर जाने पर छिपाएँ", "Ocultar al cambiar a otra ventana", "Masquer quand une autre fenêtre est active", "Başka Pencereye Geçince Gizle"),
             ("Battery Health", "电池健康", "बैटरी स्वास्थ्य", "Salud de la batería", "Santé de la batterie", "Pil Sağlığı"),
             ("Now", "当前", "अभी", "Ahora", "Maintenant", "Şimdi"),
             ("State", "状态", "स्थिति", "Estado", "État", "Durum"),

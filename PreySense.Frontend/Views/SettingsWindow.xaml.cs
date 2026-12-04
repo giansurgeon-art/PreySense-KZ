@@ -31,6 +31,7 @@ namespace PreySense.Frontend.Views
             var general = Core.Configuration.ConfigurationService.Instance.GetCurrent().General;
             SwitchCheckUpdatesAtStartup.IsChecked = general.CheckForUpdatesAtStartup;
             SwitchShowOsd.IsChecked = general.ShowOsd;
+            SwitchHideWhenInactive.IsChecked = general.HideWhenInactive;
             LoadWindowsPowerModes();
             SwitchTrayCpuTemperature.IsChecked = general.TrayCpuTemperature;
             SwitchTrayGpuTemperature.IsChecked = general.TrayGpuTemperature;
@@ -89,11 +90,13 @@ namespace PreySense.Frontend.Views
         {
             if (_loadingUpdatePreference) return;
             bool osd = SwitchShowOsd.IsChecked == true;
+            bool hideWhenInactive = SwitchHideWhenInactive.IsChecked == true;
             bool cpu = SwitchTrayCpuTemperature.IsChecked == true;
             bool gpu = SwitchTrayGpuTemperature.IsChecked == true;
             Core.Configuration.ConfigurationService.Instance.Update(config =>
             {
                 config.General.ShowOsd = osd;
+                config.General.HideWhenInactive = hideWhenInactive;
                 config.General.TrayCpuTemperature = cpu;
                 config.General.TrayGpuTemperature = gpu;
             });

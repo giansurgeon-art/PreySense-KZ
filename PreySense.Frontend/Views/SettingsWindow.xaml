@@ -36,6 +36,10 @@
                                                       IsEnabled="{Binding CanChangeRunOnStartup}"
                                                       IsChecked="{Binding IsRunOnStartupEnabled, Mode=TwoWay}" 
                                                       Command="{Binding ToggleRunOnStartupCommand}"/>
+                            <controls:SettingSwitchRow x:Name="SwitchHideWhenInactive"
+                                                       Title="Hide When Another Window Is Focused"
+                                                       ToggleButton.Checked="NotificationSettings_Changed"
+                                                       ToggleButton.Unchecked="NotificationSettings_Changed"/>
 
                             <controls:SettingDropdownRow x:Name="LanguageSelector"
                                                          Title="Language"

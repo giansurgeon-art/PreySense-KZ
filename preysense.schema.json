@@ -73,6 +73,12 @@
           "title": "Hardware Tuning Enabled"
         },
         "CheckForUpdatesAtStartup": { "type": "boolean", "default": true },
+        "HideWhenInactive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Hides PreySense to the tray when another window takes the focus. Off: only closing, minimizing or the Predator key hide it.",
+          "title": "Hide When Another Window Is Focused"
+        },
         "ShowOsd": {
           "type": "boolean",
           "default": true,

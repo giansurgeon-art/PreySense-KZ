@@ -111,6 +111,9 @@ namespace PreySense.Core.Configuration
         /// <summary>Look for a newer release once when PreySense starts.</summary>
         public bool CheckForUpdatesAtStartup { get; set; } = true;
 
+        /// <summary>Hide PreySense to the tray when another window takes the focus (otherwise only closing does).</summary>
+        public bool HideWhenInactive { get; set; } = false;
+
         /// <summary>Show the on-screen display for performance-mode and power-source changes.</summary>
         public bool ShowOsd { get; set; } = true;
 
