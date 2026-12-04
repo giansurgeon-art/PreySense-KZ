@@ -17,7 +17,7 @@ public enum TelemetryDemand
     TrayTooltip = 1 << 4,
     /// <summary>CPU/GPU temperature icons in the notification area: temperatures only, from the EC.</summary>
     TrayIcons = 1 << 5,
-    /// <summary>Keeps the dashboard graphs' last minute while the window is hidden (optional).</summary>
+    /// <summary>Keeps the dashboard graphs' last minute while the window is hidden (temperatures and CPU usage).</summary>
     GraphHistory = 1 << 6,
     /// <summary>The Power window: CPU/GPU power, their limits and throttle reasons.</summary>
     PowerWindow = 1 << 7
@@ -271,8 +271,11 @@ public static class TelemetryCoordinator
                     metrics |= TelemetryMetrics.Temperatures;
                 if (demand.HasFlag(TelemetryDemand.PowerWindow))
                     metrics |= PowerWindowMetrics;
+                // GPU usage means querying the NVIDIA device every second, which kept NVIDIA's Automatic mode from
+                // moving the panel back to the iGPU after a game (upstream issue #95). While hidden the history keeps
+                // temperatures (EC) and CPU usage only; the visible dashboard adds GPU usage.
                 if (demand.HasFlag(TelemetryDemand.GraphHistory))
-                    metrics |= TelemetryMetrics.Temperatures | TelemetryMetrics.CpuUsage | TelemetryMetrics.GpuUsage;
+                    metrics |= TelemetryMetrics.Temperatures | TelemetryMetrics.CpuUsage;
                 return metrics;
             }
         }

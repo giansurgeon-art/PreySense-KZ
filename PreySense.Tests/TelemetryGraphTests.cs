@@ -56,14 +56,15 @@ public class TelemetryGraphTests
 
     [TestMethod]
     [DoNotParallelize]
-    public void HiddenHistoryAsksForTemperaturesAndUsageOnly()
+    public void HiddenHistoryAsksForTemperaturesAndCpuUsageOnly()
     {
         PreySense.Core.Services.TelemetryCoordinator.Reset();
         try
         {
             PreySense.Core.Services.TelemetryCoordinator.SetDemand(PreySense.Core.Services.TelemetryDemand.GraphHistory, true);
-            Assert.AreEqual(PreySense.Core.Services.TelemetryMetrics.Temperatures | PreySense.Core.Services.TelemetryMetrics.CpuUsage
-                | PreySense.Core.Services.TelemetryMetrics.GpuUsage, PreySense.Core.Services.TelemetryCoordinator.RequestedMetrics);
+            // No GPU usage while hidden: querying the NVIDIA device every second blocked the display switch back (issue #95).
+            Assert.AreEqual(PreySense.Core.Services.TelemetryMetrics.Temperatures | PreySense.Core.Services.TelemetryMetrics.CpuUsage,
+                PreySense.Core.Services.TelemetryCoordinator.RequestedMetrics);
             Assert.IsTrue(PreySense.Core.Services.TelemetryCoordinator.HasUiDemand, "Usage must come from a fresh sample.");
         }
         finally { PreySense.Core.Services.TelemetryCoordinator.Reset(); }

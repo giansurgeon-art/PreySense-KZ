@@ -71,6 +71,11 @@ namespace PreySense.Frontend.Services
         BatteryPowerReading? ITelemetrySources.ReadBatteryPower() => _batteryPowerReader.Read();
         NvidiaGpuControl.Metrics ITelemetrySources.ReadGpu(TelemetryMetrics metrics)
         {
+            // Temperature alone comes from the EC, so the NVIDIA device is not looked at. Fan control, the tray
+            // icons and the graph history ask for it every second, and the per-second display-device query
+            // stopped NVIDIA's Automatic mode from moving the panel back to the iGPU after a game (issue #95).
+            if ((metrics & TelemetryMetrics.Gpu) == TelemetryMetrics.GpuTemperature && _ecTelemetry.Value is { } ecOnly)
+                return new NvidiaGpuControl.Metrics(false, ecOnly.ReadGpuTemperature(), null, null, null, null, null, null, null);
             // Read Windows' cached power data before touching NVAPI/NVML or even
             // constructing the GPU client. Missing/asleep adapters remain asleep.
             if (DeviceHelper.GetDisplayDevicePowerState("VEN_10DE") != 1)

@@ -141,7 +141,7 @@ public class AllWindowsLoadTests
                             viewModel.CpuFanText = "2900 RPM";
                             viewModel.GpuTemperatureText = "44°C";
                             viewModel.GpuFanText = "1800 RPM";
-                            viewModel.ActiveGpuDisplayMode = "NVIDIA GeForce RTX 5070 Laptop GPU";
+                            viewModel.ActiveGpuDisplayMode = "NVIDIA GeForce RTX 5070 Ti Laptop GPU";
                             viewModel.BatteryPercentText = "85%";
                             viewModel.BatteryPercentValue = 85;
                             viewModel.BatteryPowerText = "+20.1 W";
