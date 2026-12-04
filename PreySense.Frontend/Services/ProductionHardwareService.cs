@@ -75,7 +75,11 @@ namespace PreySense.Frontend.Services
             // icons and the graph history ask for it every second, and the per-second display-device query
             // stopped NVIDIA's Automatic mode from moving the panel back to the iGPU after a game (issue #95).
             if ((metrics & TelemetryMetrics.Gpu) == TelemetryMetrics.GpuTemperature && _ecTelemetry.Value is { } ecOnly)
+            {
+                // Release an NVML session the dashboard or Power window opened, so the dGPU can still sleep (RTD3).
+                NvmlHelper.Shutdown();
                 return new NvidiaGpuControl.Metrics(false, ecOnly.ReadGpuTemperature(), null, null, null, null, null, null, null);
+            }
             // Read Windows' cached power data before touching NVAPI/NVML or even
             // constructing the GPU client. Missing/asleep adapters remain asleep.
             if (DeviceHelper.GetDisplayDevicePowerState("VEN_10DE") != 1)
