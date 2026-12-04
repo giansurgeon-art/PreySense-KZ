@@ -192,6 +192,9 @@ namespace PreySense.Core.Configuration
         /// <summary>Apply the independent ERM4 GPU offsets for this mode.</summary>
         public bool ApplyGpuLimits { get; set; }
 
+        /// <summary>Windows power mode applied with this mode; null uses the default for the mode.</summary>
+        public PreySense.Mode.WindowsPowerMode? WindowsPowerMode { get; set; }
+
         public int? GpuPowerCapWatts { get; set => field = value is >= 1 and < 5 ? 5 : value; }
     }
 }

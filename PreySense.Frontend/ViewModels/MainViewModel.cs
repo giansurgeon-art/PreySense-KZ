@@ -279,6 +279,8 @@ namespace PreySense.Frontend.ViewModels
             }
             NotifyConfirmedPowerMode(mode);
             await ApplyCpuBoostForModeAsync(mode);
+            // The mode changed outside PreySense (chassis key): follow it with the Windows power mode too.
+            await Task.Run(() => _hw.ApplyWindowsPowerMode(mode));
             await Task.Run(RestoreFanMode);
             QueuePersistSessionSettings();
         }

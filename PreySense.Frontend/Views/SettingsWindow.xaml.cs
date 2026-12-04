@@ -31,6 +31,7 @@ namespace PreySense.Frontend.Views
             var general = Core.Configuration.ConfigurationService.Instance.GetCurrent().General;
             SwitchCheckUpdatesAtStartup.IsChecked = general.CheckForUpdatesAtStartup;
             SwitchShowOsd.IsChecked = general.ShowOsd;
+            LoadWindowsPowerModes();
             SwitchTrayCpuTemperature.IsChecked = general.TrayCpuTemperature;
             SwitchTrayGpuTemperature.IsChecked = general.TrayGpuTemperature;
             _loadingUpdatePreference = false;
@@ -45,6 +46,43 @@ namespace PreySense.Frontend.Views
             if (_loadingUpdatePreference) return;
             bool enabled = SwitchCheckUpdatesAtStartup.IsChecked == true;
             Core.Configuration.ConfigurationService.Instance.Update(config => config.General.CheckForUpdatesAtStartup = enabled);
+        }
+
+        // Rows in the order of WindowsPowerMode: Efficiency, Balanced, Performance, Unchanged.
+        private static readonly string[] WindowsPowerModeLabels =
+            ["Best power efficiency", "Balanced", "Best performance", "Don't change"];
+
+        private (Controls.SettingDropdownRow Row, byte Mode)[] WindowsPowerRows =>
+        [
+            (WindowsPowerEco, 0x06), (WindowsPowerQuiet, 0x00), (WindowsPowerBalanced, 0x01),
+            (WindowsPowerPerformance, 0x04), (WindowsPowerTurbo, 0x05)
+        ];
+
+        private void LoadWindowsPowerModes()
+        {
+            var labels = WindowsPowerModeLabels.Select(Services.LocalizationService.Translate).ToArray();
+            var tuning = Core.Configuration.ConfigurationService.Instance.GetCurrent().Tuning;
+            foreach (var (row, mode) in WindowsPowerRows)
+            {
+                row.ItemsSource = labels;
+                row.SelectedIndex = (int)PreySense.Mode.WindowsPowerPolicy.Resolve(tuning, mode);
+                byte captured = mode;
+                row.SelectionChanged += (_, _) => WindowsPowerMode_Changed(row, captured);
+            }
+        }
+
+        private void WindowsPowerMode_Changed(Controls.SettingDropdownRow row, byte mode)
+        {
+            if (_loadingUpdatePreference || row.SelectedIndex < 0) return;
+            var choice = (PreySense.Mode.WindowsPowerMode)row.SelectedIndex;
+            Core.Configuration.ConfigurationService.Instance.Update(config =>
+            {
+                if (PreySense.Mode.WindowsPowerPolicy.SettingsFor(config.Tuning, mode) is { } settings)
+                    settings.WindowsPowerMode = choice;
+            });
+            // The active mode takes the new Windows power mode at once; others on their next switch.
+            if (DataContext is ViewModels.MainViewModel vm && vm.ActivePowerMode == mode)
+                _ = System.Threading.Tasks.Task.Run(() => Core.Hardware.WindowsPowerModeService.ApplyForMode(mode));
         }
 
         private void NotificationSettings_Changed(object sender, RoutedEventArgs e)

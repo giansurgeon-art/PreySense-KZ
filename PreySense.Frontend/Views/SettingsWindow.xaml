@@ -112,12 +112,28 @@
                             <controls:SettingDropdownRow Title="On Battery"
                                                          ItemsSource="{Binding SourceProfileNames}"
                                                          SelectedIndex="{Binding BatteryPowerModeIndex, Mode=TwoWay}"
-                                                         DropdownWidth="160"/>
+                                                         DropdownWidth="190"/>
 
                             <controls:SettingDropdownRow Title="On AC"
                                                          ItemsSource="{Binding SourceProfileNames}"
                                                          SelectedIndex="{Binding AcPowerModeIndex, Mode=TwoWay}"
-                                                         DropdownWidth="160"/>
+                                                         DropdownWidth="190"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Separator/>
+
+                    <!-- Windows 11 power mode applied with each PreySense mode -->
+                    <Border Style="{StaticResource OriginalSectionPanelStyle}" CornerRadius="4" Margin="0">
+                        <StackPanel x:Name="WindowsPowerModePanel">
+                            <Grid Style="{StaticResource OriginalSectionTitlePanelStyle}">
+                                <TextBlock Text="Windows Power Mode" Style="{StaticResource OriginalSectionTitleStyle}"/>
+                            </Grid>
+                            <controls:SettingDropdownRow x:Name="WindowsPowerEco" Title="Eco" DropdownWidth="190"/>
+                            <controls:SettingDropdownRow x:Name="WindowsPowerQuiet" Title="Quiet" DropdownWidth="190"/>
+                            <controls:SettingDropdownRow x:Name="WindowsPowerBalanced" Title="Balanced" DropdownWidth="190"/>
+                            <controls:SettingDropdownRow x:Name="WindowsPowerPerformance" Title="Performance" DropdownWidth="190"/>
+                            <controls:SettingDropdownRow x:Name="WindowsPowerTurbo" Title="Turbo" DropdownWidth="190"/>
                         </StackPanel>
                     </Border>
 

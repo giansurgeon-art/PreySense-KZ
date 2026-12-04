@@ -690,6 +690,12 @@
           "type": "boolean",
           "default": false,
           "description": "Apply the Windows CPU boost policy independently of CPU/GPU power limits."
+        },
+        "WindowsPowerMode": {
+          "type": ["string", "null"],
+          "enum": ["Efficiency", "Balanced", "Performance", "Unchanged", null],
+          "title": "Windows Power Mode",
+          "description": "Windows 11 power mode applied with this mode, for both plugged-in and battery use. Null uses the default: Efficiency for Quiet and Eco, Balanced for Balanced, Performance for Performance and Turbo."
         }
       }
     },

@@ -189,6 +189,7 @@ namespace PreySense.Frontend.Services
         public bool SetStartupFanSpeeds(byte cpuPercentage, byte gpuPercentage) =>
             _wmi.SetStartupFanSpeeds(cpuPercentage, gpuPercentage);
         public bool FanSpeedChangesAreCheap => WmiController.CustomFanSpeedChangesSkipFirmware;
+        public bool ApplyWindowsPowerMode(byte acerMode) => WindowsPowerModeService.ApplyForMode(acerMode);
 
         public void InvalidateFanTargets() => _wmi.InvalidateFanTargets();
 

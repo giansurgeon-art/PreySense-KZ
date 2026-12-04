@@ -50,6 +50,8 @@ namespace PreySense.Core.Services
         /// curve can send every change instead of batching them.
         /// </summary>
         bool FanSpeedChangesAreCheap => false;
+        /// <summary>Applies the Windows power mode saved for an Acer mode. Mocks change nothing.</summary>
+        bool ApplyWindowsPowerMode(byte acerMode) => false;
         void InvalidateFanTargets() { }
 
         // Battery Control
