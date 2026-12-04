@@ -90,17 +90,27 @@ public static class NativeGpuMetrics {
      decimal? requested=linked?Metric(gpu,nvmlDeviceGetPowerManagementLimit,1000):null;
      decimal? enforced=linked?Metric(gpu,nvmlDeviceGetEnforcedPowerLimit,1000):null;
      decimal? def=linked?Metric(gpu,nvmlDeviceGetPowerManagementDefaultLimit,1000):null;
-     decimal? max=linked?Read(()=>nvmlDeviceGetPowerManagementLimitConstraints(gpu,out _,out uint hi)==0?(decimal?)hi/1000:null):null;
-     decimal? minimum=linked?Read(()=>nvmlDeviceGetPowerManagementLimitConstraints(gpu,out uint lo,out _)==0?(decimal?)lo/1000:null):null;
-     decimal? temp=linked?Read(()=>nvmlDeviceGetTemperature(gpu,0,out uint v)==0?(decimal?)v:null):null;
-     decimal? clock=linked?Read(()=>nvmlDeviceGetClockInfo(gpu,0,out uint v)==0?(decimal?)v:null):null;
+     var limits = linked ? Read(() =>
+     {
+         int status = nvmlDeviceGetPowerManagementLimitConstraints(gpu, out uint minimumMw, out uint maximumMw);
+         return status == 0 ? ((decimal Minimum, decimal Maximum)?)(minimumMw / 1000m, maximumMw / 1000m) : null;
+     }) : null;
+     decimal? max = limits?.Maximum;
+     decimal? minimum = limits?.Minimum;
+     decimal? temp = null;
+     decimal? clock = null;
      decimal? voltage=null;decimal? usage=null;uint? voltageRaw=null;int? voltageStatus=null;
      if(nv is not null){
       // Match PreySense: one GET per sample. A successful zero is unavailable, not 0 V.
       try{var sample=GPUApi.GetCurrentVoltage(nv.Handle);voltageRaw=sample.ValueInMicroVolt;voltageStatus=0;voltage=TelemetryValues.VoltsFromMicrovolts(voltageRaw,voltageStatus);}catch{}
-      var current=Read(()=>{var c=GPUApi.GetAllClockFrequencies(nv.Handle,new ClockFrequenciesV2(ClockType.CurrentClock)).GraphicsClock;return c.IsPresent?(decimal?)Math.Round(c.Frequency/1000m):null;});clock=current??clock;
+      clock=Read(()=>{var c=GPUApi.GetAllClockFrequencies(nv.Handle,new ClockFrequenciesV2(ClockType.CurrentClock)).GraphicsClock;return c.IsPresent?(decimal?)Math.Round(c.Frequency/1000m):null;});
       usage=Read(()=>(decimal?)GPUApi.GetUsages(nv.Handle).GPU?.Percentage);
-      temp=Read(()=>(decimal?)GPUApi.GetThermalSettings(nv.Handle).Sensors?.FirstOrDefault(s=>s.Target==ThermalSettingsTarget.GPU)?.CurrentTemperature)??temp;
+      temp=Read(()=>(decimal?)GPUApi.GetThermalSettings(nv.Handle).Sensors?.FirstOrDefault(s=>s.Target==ThermalSettingsTarget.GPU)?.CurrentTemperature);
+     }
+     if (linked)
+     {
+         temp ??= Read(() => nvmlDeviceGetTemperature(gpu, 0, out uint celsius) == 0 ? (decimal?)celsius : null);
+         clock ??= Read(() => nvmlDeviceGetClockInfo(gpu, 0, out uint megahertz) == 0 ? (decimal?)megahertz : null);
      }
      ulong? reasons=linked?Read(()=>nvmlDeviceGetCurrentClocksThrottleReasons(gpu,out ulong v)==0?(ulong?)v:null):null;
      var extras=new Dictionary<string,decimal?>{{"GpuUsagePercent",usage},{"VoltageRawMicrovolts",voltageRaw},{"VoltageApiStatus",voltageStatus}};

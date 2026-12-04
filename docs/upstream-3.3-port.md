@@ -128,3 +128,29 @@ Remaining optional work, in the planned order:
   WMI % path; the EC has no RPM target table and WMI fan calls go through SMM. Closed-loop RPM targets were judged
   not worth it; the % is a boost over the firmware's own temperature-based speed, so the editor shows a guaranteed
   Minimum RPM.
+- Direct EC fan requests: upstream's ERAM hot path (`f5c771d`) checked on the PHN16-73 with `--ec-efn-test`.
+  Writing EFN1/EFN2 while both fans run in Custom holds and needs no SMI; PreySense uses it (docs/ec-phn16-73.md).
+
+## Upstream 3.3.1 – 3.3.4.3 (reviewed 2026-12-03, upstream `c95b55b`)
+
+Most of the range is PHN16S-71 fan-table research (native EC tables, Stage 11, Compass/ZPC), a portrait Games
+launcher, a Diagnostics window and release tooling. None of it has a base in the fork.
+
+Ported:
+
+- [x] `4aa1bad`: a failed Custom fan write returns both fans to Auto instead of leaving a stale request.
+- [x] `1bae1e9`, `e4bfd61`: GPU power cap changes count as verified only after PCF Bank 5 readback; clearer
+  qualification errors.
+- [x] `26eacf2`, `c386b26`: one NVML power-limit constraint read; NVML temperature and clock only as fallbacks.
+- [x] `986c277` (baseline part): the GPU baseline is read only while the dGPU is in D0.
+
+Not ported:
+
+- `040f2f8` slider live readout: the fork's windows already update their labels from draft handlers, and its
+  `SettingSliderRow` differs from upstream's.
+- `3e29ddb` passive DDS check: it would leave the GPU mode unknown at startup with the dGPU asleep; the gain (no
+  NvCpl wake on display changes) is unverified on the PHN16-73.
+- Later candidates: `5eb6dfa` (Turbo Key / logo sync restore), `03b549b` (PL1/PL2 sliders), `d240ee7`/`21a5533`/
+  EMA in `4e3104c` (MSR-first CPU temperature and smoothing for fan control).
+- Skipped: native/firmware fan tables, curve redesigns, Games launcher, Diagnostics window, USB-C PD telemetry,
+  iGPU-only dialog changes, removal of config migrations 1–3, updater scheduler, dashboard placement rewrite.

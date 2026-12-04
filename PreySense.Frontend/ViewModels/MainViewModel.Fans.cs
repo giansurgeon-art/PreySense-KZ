@@ -269,7 +269,7 @@ public partial class MainViewModel
                     _fanOverrideActive = true;
                     _autoFanModeApplied = _sentMaxFanMode = false;
                 }
-                else FanWriteFailed();
+                else CustomFanWriteFailed();
                 return;
             }
             bool valid = FanCurveProfile.ValidTemperatures(telemetry.CpuTemp, telemetry.GpuTemp);
@@ -297,7 +297,7 @@ public partial class MainViewModel
                 _fanOverrideActive = true;
                 _autoFanModeApplied = _sentMaxFanMode = false;
             }
-            else FanWriteFailed();
+            else CustomFanWriteFailed();
         }
     }
 
@@ -308,14 +308,25 @@ public partial class MainViewModel
         return _hw.SetStartupFanSpeeds((byte)cpu, (byte)gpu);
     }
 
-    private void FanWriteFailed()
+    private void FanWriteFailed(string message = "Fan update failed. Apply fan settings again to resume.")
     {
         _fanWriteFailed = true;
         _fanControllerState = FanControllerState.WriteFailed;
         UpdateFanDemand();
         _sentCpuFan = _sentGpuFan = null;
         _sentMaxFanMode = false;
-        _dispatcher.InvokeAsync(() => DiagnosticMessage = "Fan update failed. Apply fan settings again to resume.");
+        _dispatcher.InvokeAsync(() => DiagnosticMessage = message);
+    }
+
+    // A failed Custom write may have entered Custom or changed one fan: return both to Auto instead of
+    // leaving a stale request running.
+    private void CustomFanWriteFailed()
+    {
+        _hw.InvalidateFanTargets();
+        ReleaseCustomFans();
+        FanWriteFailed(_fanOverrideActive
+            ? "Fan update failed and Auto could not be confirmed. Apply fan settings again to resume."
+            : "Fan update failed. Fans returned to Auto. Apply fan settings again to resume.");
     }
     private void RestoreFanMode() => RestoreFanModeForConfirmedMode(null);
 

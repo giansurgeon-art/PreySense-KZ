@@ -192,20 +192,33 @@ public class FanModeRuntimeTests
     }
 
     [TestMethod]
-    public void FailedFanWriteDoesNotFallbackOrRetryUntilExplicitReset()
+    public void FailedFanWriteTriesAutoOnceAndDoesNotRetryUntilExplicitReset()
     {
         var hardware = new RecordingFans { FailWrites = true };
         var vm = Create(hardware);
         Select(vm, FanControlMode.Custom);
         for (int i = 0; i < 10; i++)
             Run(vm, "ProcessFanCurves", hardware.GetCurrentTelemetry());
-        CollectionAssert.AreEqual(new[] { "curve:40/50" }, hardware.Calls);
+        CollectionAssert.AreEqual(new[] { "curve:40/50", "mode:0" }, hardware.Calls);
         Assert.IsNull(vm.AppliedCpuFanPercent);
         hardware.FailWrites = false;
         Select(vm, FanControlMode.Custom);
         Run(vm, "ProcessFanCurves", hardware.GetCurrentTelemetry());
-        Assert.HasCount(2, hardware.Calls);
+        Assert.AreEqual("curve:40/50", hardware.Calls[^1]);
         Assert.AreEqual(40, vm.AppliedCpuFanPercent);
+    }
+
+    [TestMethod]
+    public void FailedCurveWriteReturnsTheFansToAuto()
+    {
+        var hardware = new RecordingFans { FailCurveWrites = true };
+        var vm = Create(hardware);
+        Select(vm, FanControlMode.Custom);
+        Run(vm, "ProcessFanCurves", hardware.GetCurrentTelemetry());
+
+        CollectionAssert.AreEqual(new[] { "curve:40/50", "mode:0" }, hardware.Calls);
+        Assert.AreEqual(FanControllerState.WriteFailed, vm.GetFanControlDiagnostics().State);
+        Assert.IsNull(vm.AppliedCpuFanPercent);
     }
 
     [TestMethod]
@@ -368,7 +381,8 @@ public class FanModeRuntimeTests
         public int PowerModeReads { get; private set; }
         public bool TryGetPowerMode(out byte mode) { PowerModeReads++; mode = 1; return ModeReadable; }
         public new bool SetFanMode(byte cpuMode, byte gpuMode) { Calls.Add($"mode:{cpuMode}"); return !FailWrites; }
-        public new bool SetFanSpeeds(byte cpuPercentage, byte gpuPercentage) { Calls.Add($"curve:{cpuPercentage}/{gpuPercentage}"); return !FailWrites; }
+        public bool FailCurveWrites { get; init; }
+        public new bool SetFanSpeeds(byte cpuPercentage, byte gpuPercentage) { Calls.Add($"curve:{cpuPercentage}/{gpuPercentage}"); return !FailWrites && !FailCurveWrites; }
         public bool SetStartupFanSpeeds(byte cpuPercentage, byte gpuPercentage) { Calls.Add($"startup:{cpuPercentage}/{gpuPercentage}"); return !FailWrites; }
     }
 }
