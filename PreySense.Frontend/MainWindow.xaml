@@ -288,7 +288,9 @@
         <!-- Battery: charge and signed power (+ charging, − discharging) in the header, a thin level bar and the
              state below. The icon's bars follow the charge; a bolt shows while plugged in. Green when charging,
              amber when the battery drains on AC. -->
-        <Border x:Name="BatteryTelemetryCard" Style="{StaticResource OriginalSectionPanelStyle}" Margin="0">
+        <Border x:Name="BatteryTelemetryCard" Style="{StaticResource OriginalSectionPanelStyle}" Margin="0"
+                Background="Transparent" Cursor="Hand" MouseLeftButtonUp="BatteryCard_Click"
+                AutomationProperties.AutomationId="Dashboard.BatteryCard">
           <Border.Resources>
             <Style x:Key="BatteryStateColorStyle" TargetType="TextBlock" BasedOn="{StaticResource TelemetryValueTextStyle}">
               <Style.Triggers>
@@ -340,6 +342,14 @@
                   <TextBlock AutomationProperties.AutomationId="Dashboard.BatteryPower"
                              Text="{Binding BatteryPowerText, Mode=OneWay}"
                              Style="{StaticResource BatteryStateColorStyle}"/>
+                  <!-- The card opens the battery window: a right-pointing chevron. -->
+                  <controls:ThemedIcon Glyph="{x:Static controls:Glyphs.ChevronDown}" Width="14" Height="14"
+                                       Margin="6,0,-4,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" RenderTransformOrigin="0.5,0.5">
+                    <controls:ThemedIcon.RenderTransform>
+                      <RotateTransform Angle="-90"/>
+                    </controls:ThemedIcon.RenderTransform>
+                  </controls:ThemedIcon>
                 </StackPanel>
               </Border>
             </Grid>

@@ -60,6 +60,7 @@ namespace PreySense.Frontend
                 items.Add(new TrayMenuItem(T("Fans"), Children: FanModeItems(vm)));
                 items.Add(new TrayMenuItem(T("Overlay"), OverlayBridge.Toggle, Checked: OverlayBridge.IsEnabled));
                 items.Add(new TrayMenuItem(T("Lighting") + "…", () => WithWindow(ShowToolWindow<Views.KeyboardWindow>)));
+                items.Add(new TrayMenuItem(T("Battery…"), () => WithWindow(ShowToolWindow<Views.BatteryWindow>)));
                 items.Add(TrayMenuItem.Separator);
             }
 

@@ -144,7 +144,15 @@ public class AllWindowsLoadTests
                     () => new SettingsWindow(), () => new ModeSettingsWindow(), () => new FanCurveWindow(),
                     () => new KeyboardWindow(), () => new MetricsWindow(), () => new OverlaySettingsWindow(),
                     () => new GamesWindow(), () => new TuningSettingsWindow(), () => new LightingSettingsWindow(),
-                    () => new FanSettingsWindow(), () => new CustomModalDialog()
+                    () => new FanSettingsWindow(), () => new CustomModalDialog(),
+                    () =>
+                    {
+                        // A reading like the PHN16-73's battery, so the window renders with realistic values.
+                        var battery = new BatteryWindow();
+                        battery.Show(BatteryWindow.Format(new PreySense.Battery.BatteryDetails(90013, 88242, 70224, 16445, 0,
+                            false, false, true, false, 30, "LION", "SIMPLO", "AP21A7T", null, null, null), chargeLimitEnabled: true));
+                        return battery;
+                    }
                 ];
                 if (Environment.GetEnvironmentVariable(RenderDirFlag) is { Length: > 0 })
                 {
