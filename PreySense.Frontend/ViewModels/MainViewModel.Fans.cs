@@ -282,8 +282,16 @@ public partial class MainViewModel
             if (!valid)
             {
                 _fanControllerState = FanControllerState.WaitingForCpuTemperature;
+                // Fail-safe: a curve must not keep a low request while blind. After a few seconds without a CPU
+                // temperature, hand both fans back to the firmware, which reads its own sensors.
+                if (++_missingCpuTemperatureTicks == MissingCpuTemperatureLimit && _fanOverrideActive)
+                {
+                    AppLogger.Error("Fan curve: no CPU temperature, fans returned to firmware Auto until it is back.");
+                    ReleaseCustomFans();
+                }
                 return;
             }
+            _missingCpuTemperatureTicks = 0;
             int gpuTemp = telemetry.GpuTemp is > 0 and <= 125 ? telemetry.GpuTemp : 0;
             var (cpuRequested, gpuRequested, _) = _fanFollower.EvaluateProfile(
                 telemetry.CpuTemp, gpuTemp, _runningFanProfile, now);
@@ -303,6 +311,10 @@ public partial class MainViewModel
             else CustomFanWriteFailed();
         }
     }
+
+    // Telemetry ticks about once a second.
+    internal const int MissingCpuTemperatureLimit = 5;
+    private int _missingCpuTemperatureTicks;
 
     private bool SendFanTargets(int cpu, int gpu)
     {

@@ -68,6 +68,28 @@ public class FanModeRuntimeTests
     }
 
     [TestMethod]
+    public void ACurveWithoutCpuTemperatureHandsTheFansBackToTheFirmware()
+    {
+        var hardware = new RecordingFans();
+        var vm = Create(hardware);
+        Select(vm, FanControlMode.Custom);
+        var sample = hardware.GetCurrentTelemetry();
+        Run(vm, "ProcessFanCurves", sample);
+        Assert.AreEqual("curve:40/50", hardware.Calls[^1]);
+
+        for (int i = 1; i < MainViewModel.MissingCpuTemperatureLimit; i++)
+            Run(vm, "ProcessFanCurves", sample with { CpuTemp = -1 });
+        Assert.DoesNotContain("mode:0", hardware.Calls, "A short gap keeps the last request.");
+
+        Run(vm, "ProcessFanCurves", sample with { CpuTemp = -1 });
+        Assert.AreEqual("mode:0", hardware.Calls[^1], "Still blind after the limit: firmware Auto.");
+        Assert.AreEqual(FanControllerState.FirmwareAuto, vm.GetFanControlDiagnostics().State);
+
+        Run(vm, "ProcessFanCurves", sample);
+        Assert.AreEqual("curve:40/50", hardware.Calls[^1], "The curve resumes once the temperature is back.");
+    }
+
+    [TestMethod]
     public void DiagnosticsAreCachedAndReportAutoWithoutSoftwareStages()
     {
         var hardware = new RecordingFans();
