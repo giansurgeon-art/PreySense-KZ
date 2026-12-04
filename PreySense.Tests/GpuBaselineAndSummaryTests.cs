@@ -6,6 +6,14 @@ namespace PreySense.Tests;
 public class GpuBaselineAndSummaryTests
 {
     [TestMethod]
+    public void CreatingTheNvidiaControlDoesNotEnumerateAdapters()
+    {
+        // NVAPI discovery waits for a confirmed D0 sample; construction alone must not touch the dGPU.
+        using var gpu = new PreySense.Gpu.NvidiaGpuControl();
+        Assert.IsFalse(gpu.IsValid);
+    }
+
+    [TestMethod]
     public void NvmlDefaultUnitsAreConvertedWithoutAssumingEightyFiveWatts()
     {
         Assert.AreEqual(85, GpuPowerBaseline.FromMilliwatts(85000));

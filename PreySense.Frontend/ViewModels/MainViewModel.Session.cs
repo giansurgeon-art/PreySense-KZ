@@ -361,6 +361,7 @@ namespace PreySense.Frontend.ViewModels
 
             PreySense.Core.Services.CpuUsageMonitor.InvalidateBaseline();
             PreySense.Core.Services.TelemetryCoordinator.InvalidateCurrentSnapshot();
+            PreySense.Helpers.DisplayManager.InvalidateDisplayGpuNameCache();
             TriggerDisplayStateRefresh();
 
             _ = (_dispatcher ?? App.Current?.Dispatcher)?.InvokeAsync(async () =>

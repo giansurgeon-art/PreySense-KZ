@@ -20,12 +20,25 @@ namespace PreySense.Gpu
 
         private PhysicalGPU? _internalGpu;
 
-        public NvidiaGpuControl()
+        // NVAPI adapter discovery waits for a confirmed D0 sample (see EnsureInternalGpu), so creating Shared at
+        // startup or from the tray cannot wake a sleeping dGPU.
+        public NvidiaGpuControl() { }
+
+        public void RefreshDevice()
         {
+            Volatile.Write(ref _lastUserGpuClientTicks, 0);
             Volatile.Write(ref _internalGpu, GetInternalDiscreteGpu());
         }
 
-        public void RefreshDevice() => Volatile.Write(ref _internalGpu, GetInternalDiscreteGpu());
+        /// <summary>Enumerates the NVIDIA adapter once a caller has already confirmed the dGPU is in D0.</summary>
+        private PhysicalGPU? EnsureInternalGpu()
+        {
+            var gpu = Volatile.Read(ref _internalGpu);
+            if (gpu is not null) return gpu;
+            gpu = GetInternalDiscreteGpu();
+            Volatile.Write(ref _internalGpu, gpu);
+            return gpu;
+        }
         public bool IsValid => Volatile.Read(ref _internalGpu) != null;
         public string FullName => Volatile.Read(ref _internalGpu)?.FullName ?? "NVIDIA GPU";
 
@@ -62,7 +75,24 @@ namespace PreySense.Gpu
         private static bool IsIdlePerformanceState(PerformanceStateId state)
             => state is >= PerformanceStateId.P8_HDVideoPlayback and <= PerformanceStateId.Undefined;
 
+        private long _lastUserGpuClientTicks;
+        private bool _lastUserGpuClient;
+        private static readonly long UserGpuClientCacheTicks = Stopwatch.Frequency; // ~1 s, the telemetry cadence
+
+        /// <summary>Whether a user app runs on the dGPU; cached ~1 s so idle D0 ticks do not list processes twice.</summary>
         private bool HasUserGpuClient()
+        {
+            long now = Stopwatch.GetTimestamp();
+            long previous = Volatile.Read(ref _lastUserGpuClientTicks);
+            if (previous != 0 && now - previous < UserGpuClientCacheTicks)
+                return Volatile.Read(ref _lastUserGpuClient);
+            bool found = FindUserGpuClient();
+            Volatile.Write(ref _lastUserGpuClient, found);
+            Volatile.Write(ref _lastUserGpuClientTicks, now);
+            return found;
+        }
+
+        private bool FindUserGpuClient()
         {
             var gpu = Volatile.Read(ref _internalGpu);
             if (gpu is null) return false;
@@ -234,6 +264,8 @@ namespace PreySense.Gpu
                 NvmlHelper.Shutdown();
                 return default;
             }
+            // Windows reports D0: now NVAPI adapter discovery cannot wake the dGPU.
+            EnsureInternalGpu();
             if (!Wants(TelemetryMetrics.GpuPower | TelemetryMetrics.GpuMemory | TelemetryMetrics.GpuMemoryClock | TelemetryMetrics.GpuThrottleReasons | TelemetryMetrics.GpuPowerLimit))
                 NvmlHelper.Shutdown();
             if (GetGpuState(out var performanceState) != GpuState.Active)

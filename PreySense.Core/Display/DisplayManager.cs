@@ -247,6 +247,36 @@ namespace PreySense.Helpers
         /// </summary>
         public static string? GetDisplayGpuName(string? displayId)
         {
+            // The dashboard asks every second. Display changes and resume clear the cache; the time limit only
+            // covers a missed notification.
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            lock (DisplayGpuNameGate)
+            {
+                if (_displayGpuNameTicks != 0 && now - _displayGpuNameTicks < DisplayGpuNameCacheTicks &&
+                    string.Equals(_displayGpuNameKey, displayId, StringComparison.OrdinalIgnoreCase))
+                    return _displayGpuName;
+            }
+            string? name = QueryDisplayGpuName(displayId);
+            lock (DisplayGpuNameGate)
+            {
+                (_displayGpuNameKey, _displayGpuName, _displayGpuNameTicks) = (displayId, name, now);
+            }
+            return name;
+        }
+
+        private static readonly object DisplayGpuNameGate = new();
+        private static readonly long DisplayGpuNameCacheTicks = System.Diagnostics.Stopwatch.Frequency * 5;
+        private static string? _displayGpuNameKey, _displayGpuName;
+        private static long _displayGpuNameTicks;
+
+        /// <summary>Drops the cached adapter name after a display, GPU mode or resume change.</summary>
+        public static void InvalidateDisplayGpuNameCache()
+        {
+            lock (DisplayGpuNameGate) _displayGpuNameTicks = 0;
+        }
+
+        private static string? QueryDisplayGpuName(string? displayId)
+        {
             string? gdi = ResolveDeviceName(displayId);
             if (gdi is null)
                 return displayId is null ? GetPrimaryDisplayGpuName() : null;

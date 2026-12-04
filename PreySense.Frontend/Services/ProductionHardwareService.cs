@@ -169,7 +169,11 @@ namespace PreySense.Frontend.Services
         }
 
 
-        public void RefreshGpuAdapter() => NvidiaGpuControl.Shared.RefreshDevice();
+        public void RefreshGpuAdapter()
+        {
+            DisplayManager.InvalidateDisplayGpuNameCache();
+            NvidiaGpuControl.Shared.RefreshDevice();
+        }
 
         public bool SetPowerMode(byte mode) => ApplyPowerMode(mode, onlyIfChanged: false);
 
