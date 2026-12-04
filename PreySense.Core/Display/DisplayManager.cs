@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace PreySense.Helpers
 {
@@ -75,6 +76,8 @@ namespace PreySense.Helpers
         private const uint DisplayConfigDeviceInfoGetSourceName = 1;
         private const int ErrorSuccess = 0;
         private const int ErrorInsufficientBuffer = 122;
+        private const uint ExternalDisplayPort = 10;
+        private static string? _builtInPanelHardwareId;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Luid { public uint LowPart; public int HighPart; }
@@ -129,8 +132,8 @@ namespace PreySense.Helpers
         private static extern int DisplayConfigGetTargetName(ref DisplayConfigTargetDeviceName request);
 
         /// <summary>
-        /// An active display. <see cref="Id"/> is the monitor device path, stable across Advanced Optimus
-        /// switches; <see cref="GdiName"/> (\\.\DISPLAYn) is not and is only valid for this snapshot.
+        /// An active display. <see cref="Id"/> is the current monitor device path.
+        /// <see cref="GdiName"/> (\\.\DISPLAYn) is only valid for this snapshot.
         /// </summary>
         public sealed record DisplayTargetInfo(string Id, string GdiName, string Name, bool IsBuiltIn);
 
@@ -152,21 +155,18 @@ namespace PreySense.Helpers
                     };
                     if (DisplayConfigGetDeviceInfo(ref source) != ErrorSuccess || string.IsNullOrEmpty(source.ViewGdiDeviceName))
                         continue;
-                    var target = new DisplayConfigTargetDeviceName
-                    {
-                        Type = DisplayConfigDeviceInfoGetTargetName,
-                        Size = (uint)Marshal.SizeOf<DisplayConfigTargetDeviceName>(),
-                        AdapterId = path.TargetInfo.AdapterId,
-                        Id = path.TargetInfo.Id
-                    };
-                    bool named = DisplayConfigGetTargetName(ref target) == ErrorSuccess;
-                    bool builtIn = IsBuiltInOutputTechnology(path.TargetInfo.OutputTechnology);
+                    bool named = TryGetTargetName(path.TargetInfo, out var target);
+                    bool builtIn = IsBuiltInTarget(path.TargetInfo.OutputTechnology,
+                        named ? target.MonitorDevicePath : null, ref _builtInPanelHardwareId);
                     string id = named && !string.IsNullOrEmpty(target.MonitorDevicePath) ? target.MonitorDevicePath : source.ViewGdiDeviceName;
                     // Clone/duplicate mode: several targets share one source; one entry per source.
-                    if (displays.Exists(d => d.GdiName.Equals(source.ViewGdiDeviceName, StringComparison.OrdinalIgnoreCase)))
-                        continue;
-                    displays.Add(new DisplayTargetInfo(id, source.ViewGdiDeviceName,
-                        named ? target.MonitorFriendlyDeviceName?.Trim() ?? string.Empty : string.Empty, builtIn));
+                    int existing = displays.FindIndex(d => d.GdiName.Equals(source.ViewGdiDeviceName, StringComparison.OrdinalIgnoreCase));
+                    var display = new DisplayTargetInfo(id, source.ViewGdiDeviceName,
+                        named ? target.MonitorFriendlyDeviceName?.Trim() ?? string.Empty : string.Empty, builtIn);
+                    if (existing < 0)
+                        displays.Add(display);
+                    else if (builtIn && !displays[existing].IsBuiltIn)
+                        displays[existing] = display;
                 }
             }
             catch (Exception ex)
@@ -209,6 +209,43 @@ namespace PreySense.Helpers
         internal static bool IsBuiltInOutputTechnology(uint technology) =>
             technology is 0x80000000u or 6u or 11u or 13u;
 
+        private static bool TryGetTargetName(DisplayConfigPathTargetInfo path, out DisplayConfigTargetDeviceName target)
+        {
+            target = new DisplayConfigTargetDeviceName
+            {
+                Type = DisplayConfigDeviceInfoGetTargetName,
+                Size = (uint)Marshal.SizeOf<DisplayConfigTargetDeviceName>(),
+                AdapterId = path.AdapterId,
+                Id = path.Id
+            };
+            return DisplayConfigGetTargetName(ref target) == ErrorSuccess;
+        }
+
+        internal static bool IsBuiltInTarget(uint technology, string? monitorPath, ref string? knownPanelHardwareId)
+        {
+            bool embedded = IsBuiltInOutputTechnology(technology);
+            if (!embedded && technology != ExternalDisplayPort) return false;
+
+            const string prefix = @"\\?\DISPLAY#";
+            string? hardwareId = null;
+            if (monitorPath != null && monitorPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                int end = monitorPath.IndexOf('#', prefix.Length);
+                if (end > prefix.Length)
+                    hardwareId = monitorPath[prefix.Length..end];
+            }
+
+            if (embedded)
+            {
+                if (hardwareId != null) Volatile.Write(ref knownPanelHardwareId, hardwareId);
+                return true;
+            }
+
+            // Advanced Optimus can expose the same internal panel as external DP on the NVIDIA adapter.
+            return hardwareId != null &&
+                string.Equals(hardwareId, Volatile.Read(ref knownPanelHardwareId), StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
         /// GDI name (e.g. \\.\DISPLAY1) of the active built-in panel, or null when the panel is off
         /// (lid closed, external-only projection). The name changes with Advanced Optimus, so look it up per call.
@@ -220,7 +257,13 @@ namespace PreySense.Helpers
                 if (!TryQueryActivePaths(out var paths)) return null;
                 for (int i = 0; i < paths.Length; i++)
                 {
-                    if (!IsBuiltInOutputTechnology(paths[i].TargetInfo.OutputTechnology)) continue;
+                    var path = paths[i].TargetInfo;
+                    bool embedded = IsBuiltInOutputTechnology(path.OutputTechnology);
+                    if (!embedded && (path.OutputTechnology != ExternalDisplayPort ||
+                        Volatile.Read(ref _builtInPanelHardwareId) == null)) continue;
+                    bool named = TryGetTargetName(path, out var target);
+                    if (!IsBuiltInTarget(path.OutputTechnology, named ? target.MonitorDevicePath : null,
+                        ref _builtInPanelHardwareId)) continue;
                     var source = new DisplayConfigSourceDeviceName
                     {
                         Type = DisplayConfigDeviceInfoGetSourceName,

@@ -148,6 +148,22 @@ public class RefreshRateSelectionTests
     }
 
     [TestMethod]
+    public void AdvancedOptimusRecognizesThePanelAfterItsDisplayPathChanges()
+    {
+        const string intelPanel = @"\\?\DISPLAY#TMA2045#5&11fde816&0&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+        const string nvidiaPanel = @"\\?\DISPLAY#tma2045#5&cab46f&0&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+        const string externalMonitor = @"\\?\DISPLAY#DEL4321#5&cab46f&0&UID4354#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+        string? knownPanel = null;
+
+        Assert.IsFalse(DisplayManager.IsBuiltInTarget(10, nvidiaPanel, ref knownPanel));
+        Assert.IsTrue(DisplayManager.IsBuiltInTarget(11, intelPanel, ref knownPanel));
+        Assert.IsTrue(DisplayManager.IsBuiltInTarget(10, nvidiaPanel, ref knownPanel));
+        Assert.IsFalse(DisplayManager.IsBuiltInTarget(10, externalMonitor, ref knownPanel));
+        Assert.IsFalse(DisplayManager.IsBuiltInTarget(10, null, ref knownPanel));
+        Assert.IsFalse(DisplayManager.IsBuiltInTarget(5, nvidiaPanel, ref knownPanel));
+    }
+
+    [TestMethod]
     public void MainWindowBlocksArrowKeyNavigationAndClosedDropdownSelection()
     {
         string root = AppContext.BaseDirectory;
