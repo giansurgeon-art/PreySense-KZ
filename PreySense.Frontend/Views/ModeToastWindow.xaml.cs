@@ -13,7 +13,7 @@ using PreySense.Frontend.Services;
 namespace PreySense.Frontend.Views
 {
     /// <summary>
-    /// On-screen display: a pill near the bottom of the screen for performance-mode and power-source changes.
+    /// On-screen display: a pill centered in the upper third of the screen for performance-mode and power-source changes.
     /// It never takes focus. Turbo shows a dithered flame and Performance flying particles behind the text, animated
     /// only while the pill is on screen; with Windows animations off they are drawn as one still frame.
     /// </summary>
@@ -24,7 +24,8 @@ namespace PreySense.Frontend.Views
         private const int WsExToolWindow = 0x00000080;
         private const int WsExNoActivate = 0x08000000;
         private const uint MonitorDefaultToNearest = 2;
-        private const double BottomOffsetPhysicalPixels = 72;
+        // Vertical position of the pill's center, as a share of the work area's height from the top.
+        private const double VerticalCenterFraction = 0.22;
 
         private static readonly Duration EnterDuration = new(TimeSpan.FromMilliseconds(280));
         private static readonly Duration FadeInDuration = new(TimeSpan.FromMilliseconds(170));
@@ -379,11 +380,12 @@ namespace PreySense.Frontend.Views
             uint dpi = GetDpiForWindow(targetHandle);
             double scale = dpi > 0 ? dpi / 96.0 : 1.0;
             double workLeft = monitorInfo.WorkArea.Left / scale;
-            double workBottom = monitorInfo.WorkArea.Bottom / scale;
+            double workTop = monitorInfo.WorkArea.Top / scale;
+            double workHeight = (monitorInfo.WorkArea.Bottom - monitorInfo.WorkArea.Top) / scale;
             double workWidth = (monitorInfo.WorkArea.Right - monitorInfo.WorkArea.Left) / scale;
 
             Left = workLeft + ((workWidth - ActualWidth) / 2.0);
-            Top = workBottom - ActualHeight - (BottomOffsetPhysicalPixels / scale);
+            Top = workTop + workHeight * VerticalCenterFraction - ActualHeight / 2.0;
         }
 
         private static string GetModeGlyph(byte mode) => mode switch
