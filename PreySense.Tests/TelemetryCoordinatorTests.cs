@@ -404,9 +404,11 @@ namespace PreySense.Tests
         [TestMethod]
         public void ExpiredSnapshot_IsMarkedInvalidAfterStaleThreshold()
         {
-            long mockTime = 10_000_000;
+            const long sampleTime = 10_000_000;
+            long mockTime = sampleTime;
+            TelemetryCoordinator.SetOverlayMetrics(TelemetryMetrics.CpuUsage);
             TelemetryCoordinator.ConfigureSampler(
-                fullSampler: () => new TelemetrySnapshot { IsValid = true, CpuUsage = 25, TimestampTicks = mockTime },
+                fullSampler: () => new TelemetrySnapshot { IsValid = true, CpuUsage = 25, TimestampTicks = sampleTime },
                 fanOnlySampler: null,
                 timestampProvider: () => mockTime);
 
@@ -422,15 +424,17 @@ namespace PreySense.Tests
             Assert.IsFalse(TelemetryCoordinator.IsSnapshotExpired(), "Fresh snapshot is not expired");
             Assert.AreEqual(25, TelemetryCoordinator.CurrentSnapshot.CpuUsage);
 
-            // Advance time past 4.0s (Stopwatch.Frequency ticks * 5)
-            mockTime += System.Diagnostics.Stopwatch.Frequency * 5;
-
-            Assert.IsTrue(TelemetryCoordinator.IsSnapshotExpired(), "Snapshot older than 4 seconds is marked expired");
-
-            // Demand resume from 0 purges expired reading
+            // Stop scheduling samples before advancing the clock. A poll already
+            // in flight can only publish the same timestamped reading.
             TelemetryCoordinator.SetDemand(TelemetryDemand.Overlay, false);
-            TelemetryCoordinator.SetDemand(TelemetryDemand.Overlay, true);
-            Assert.AreEqual(0, TelemetryCoordinator.CurrentSnapshot.TimestampTicks, "Expired reading invalidated on demand resume");
+            mockTime = sampleTime + Stopwatch.Frequency * 4;
+            Assert.IsFalse(TelemetryCoordinator.IsSnapshotExpired(), "Snapshot at the threshold is still fresh");
+
+            mockTime++;
+            Assert.IsTrue(TelemetryCoordinator.IsSnapshotExpired(), "Snapshot older than 4 seconds is marked expired");
+            var expired = TelemetryCoordinator.CurrentSnapshot;
+            Assert.AreEqual(0L, expired.TimestampTicks, "Expired reading has no full telemetry timestamp");
+            Assert.IsNull(expired.CpuUsage, "Expired CPU usage is no longer exposed");
         }
     }
 }
