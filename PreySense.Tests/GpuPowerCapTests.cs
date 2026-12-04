@@ -211,15 +211,6 @@ public class GpuPowerCapTests
     }
 
     [TestMethod]
-    public void SleepingGpuIsQueriedOnlyForAnExplicitPowerAction()
-    {
-        Assert.IsFalse(PreySense.GpuPower.Windows.NativeGpuMetrics.CanQueryAdapter(4, allowWake: false));
-        Assert.IsFalse(PreySense.GpuPower.Windows.NativeGpuMetrics.CanQueryAdapter(null, allowWake: false));
-        Assert.IsTrue(PreySense.GpuPower.Windows.NativeGpuMetrics.CanQueryAdapter(1, allowWake: false));
-        Assert.IsTrue(PreySense.GpuPower.Windows.NativeGpuMetrics.CanQueryAdapter(4, allowWake: true));
-    }
-
-    [TestMethod]
     public void WindowsRawRmSession_DoesNotUnloadProcessWideNvApiOnDispose()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

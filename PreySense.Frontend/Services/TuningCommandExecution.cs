@@ -65,7 +65,7 @@ internal static class TuningCommandExecution
             if (command.GpuPowerCapWatts is int requestedCap)
             {
                 gpu = GpuPowerCap.Find();
-                var limits = gpu.Read(allowWake: true);
+                var limits = gpu.Read();
                 if (requestedCap < limits.MinimumWatts || requestedCap > limits.MaximumWatts)
                     throw new ArgumentOutOfRangeException(nameof(command), $"The GPU limit must be between {limits.MinimumWatts} and {limits.MaximumWatts} W.");
             }
@@ -78,12 +78,12 @@ internal static class TuningCommandExecution
 
             if (command.ClearGpuPowerLimit)
             {
-                GpuPowerCap.Find().Release(allowWake: true);
+                GpuPowerCap.Find().Release();
                 Console.WriteLine("GPU power limit cleared.");
             }
             else if (gpu is not null && command.GpuPowerCapWatts is int watts)
             {
-                var applied = gpu.Apply(watts, allowWake: true);
+                var applied = gpu.Apply(watts);
                 Console.WriteLine(applied.EnforcedMilliwatts is int enforced
                     ? FormattableString.Invariant($"GPU limit verified at {watts} W. Driver enforced limit is {enforced / 1000.0:0.###} W.")
                     : $"GPU limit verified at {watts} W.");

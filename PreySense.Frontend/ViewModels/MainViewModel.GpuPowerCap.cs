@@ -43,7 +43,7 @@ public partial class MainViewModel
         {
             var state = await Task.Run(() =>
             {
-                try { return GpuPowerCap.Find().Read(allowWake: true); }
+                try { return GpuPowerCap.Find().Read(); }
                 catch (Exception ex) { AppLogger.Log($"[GPU Power Cap] {ex.Message}"); return null; }
             });
             if (_disposed) return;
@@ -90,14 +90,14 @@ public partial class MainViewModel
         var controller = GpuPowerCap.Find();
         if (watts is int target)
         {
-            _ownedGpuPowerCap = controller.Apply(target, PublishGpuPowerCapRange, _ownedGpuPowerCap, allowWake: true);
+            _ownedGpuPowerCap = controller.Apply(target, PublishGpuPowerCapRange, _ownedGpuPowerCap);
             PublishGpuPowerCapRange(_ownedGpuPowerCap);
         }
         else
         {
-            controller.Release(_ownedGpuPowerCap, allowWake: true);
+            controller.Release(_ownedGpuPowerCap);
             _ownedGpuPowerCap = null;
-            try { PublishGpuPowerCapRange(controller.Read(allowWake: true)); }
+            try { PublishGpuPowerCapRange(controller.Read()); }
             catch (Exception ex) { AppLogger.Log($"[GPU Power Cap] {ex.Message}"); }
         }
     }
