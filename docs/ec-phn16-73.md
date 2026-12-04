@@ -224,3 +224,18 @@ stages 1 and 2 (XRAM `0x0811-0x0812`, `0x081C-0x081D`) to 0 through EC2I and lef
 - Restoring the four original bytes returned the exact 132-byte table.
 - So the EC follows a live edit of its stage table on this model and BIOS. A mode change reloads the factory
   table, so any edit has to be reapplied after each one.
+
+### Idle with slower or stopped fans
+
+Two longer runs (`--ec-fantable-test <folder> idle` and `idle:1200`, Balanced, desktop idle, PreySense closed) set
+both fans' targets on stages 1-3 for up to 4 minutes, then restored the exact table.
+
+| Run | Before | With the change |
+| --- | --- | --- |
+| Stages 1-3 at 0 RPM | CPU 58 °C / GPU 51 °C, ~1800 RPM | CPU rose ~2 °C every 15 s to 69 °C in 75 s; stage 4 (2150/2200 RPM) started the fans, the CPU fell to 64 °C, the fans stopped again and the cycle repeated |
+| Stages 1-3 at 1200 RPM (~1270 measured) | CPU 61-62 °C, ~1900 RPM | CPU rose to 68 °C in 90 s; stage 4 took over at ~2075 RPM and the CPU settled at 65 °C |
+
+At this idle load the PHN16-73 in Balanced does not hold a stable temperature below about 65 °C with its fans
+stopped or at 1200 RPM. A "fans off at idle" table edit would cycle the fans on and off every couple of minutes
+instead of keeping them quiet, so PreySense does not offer one. Lower idle power (a quieter operating mode or Windows
+power mode) would have to come first.

@@ -24,8 +24,11 @@ internal static class EcFanTableWriteTest
         "00FF36003500000000000101053B263A2606D606D601020540353F34073A073A010305443A443907D007D0010405483F483E08660898" +
         "0105054B434C43092E092E0106054E474F4709F60A280007057F4A524B0B220B540008057F7F7F4E0BB80BB80009FF7F7F7F7F0BB80B" +
         "B8000AFF7F7F7F7F0BB80BB8000BFF7F7F7F7F1900180600";
-    // Stage 1 CPU RPM (0x0811-0x0812) and stage 2 CPU RPM (0x081C-0x081D), low byte first.
-    private static readonly ushort[] Targets = [0x0812, 0x0811, 0x081D, 0x081C];
+    // Plan "cpu": stage 1 CPU RPM (0x0811-0x0812) and stage 2 CPU RPM (0x081C-0x081D), low byte first.
+    private static readonly ushort[] CpuTargets = [0x0812, 0x0811, 0x081D, 0x081C];
+    // Plan "idle": CPU and GPU RPM of stages 1-3, to find the idle temperature with both fans stopped.
+    private static readonly ushort[] IdleTargets =
+        [0x0812, 0x0811, 0x0814, 0x0813, 0x081D, 0x081C, 0x081F, 0x081E, 0x0828, 0x0827, 0x082A, 0x0829];
 
     internal static bool IsInvocation(string[] args) =>
         args.Length > 0 && args[0].Equals(Flag, StringComparison.OrdinalIgnoreCase);
@@ -33,6 +36,13 @@ internal static class EcFanTableWriteTest
     internal static int Run(string[] args, string mutexName)
     {
         string outDir = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "PreySense-FanTableTest");
+        // "idle" stops both fans on stages 1-3; "idle:<rpm>" sets them to that speed instead.
+        string plan = args.Length > 2 ? args[2] : "cpu";
+        bool idlePlan = plan.StartsWith("idle", StringComparison.OrdinalIgnoreCase);
+        int idleRpm = idlePlan && plan.Length > 5 && int.TryParse(plan[5..], out int rpm) ? Math.Clamp(rpm, 0, 3000) : 0;
+        ushort[] Targets = idlePlan ? IdleTargets : CpuTargets;
+        int abortCpu = idlePlan ? 75 : AbortCelsius, abortGpu = idlePlan ? 70 : AbortCelsius;
+        int modifiedSeconds = idlePlan ? 240 : 30;
         Directory.CreateDirectory(outDir);
         using var log = new StreamWriter(Path.Combine(outDir, "fantable.log"), append: false) { AutoFlush = true };
         void Log(string text) => log.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {text}");
@@ -70,7 +80,7 @@ internal static class EcFanTableWriteTest
                 int cpu = Ec(0x58), gpu = Ec(0x59);
                 csv.WriteLine(string.Join(",", started, phase, cpu, gpu, Ec(0x5C) << 8 | Ec(0x5D), Ec(0x6A) << 8 | Ec(0x6B),
                     Ec(0x54), Ec(0x5F0)));
-                if (cpu >= AbortCelsius || gpu >= AbortCelsius)
+                if (cpu >= abortCpu || gpu >= abortGpu)
                 {
                     Log($"ABORT: temperature {cpu}/{gpu} °C during {phase}.");
                     return false;
@@ -120,22 +130,25 @@ internal static class EcFanTableWriteTest
             if (!Sample("baseline", 15)) { aborted = true; return 4; }
 
             written = true;
-            foreach (ushort address in Targets)
+            // Targets list each RPM word low byte first: an even index is the low byte.
+            byte NewValue(int index) => idlePlan ? (index % 2 == 0 ? (byte)idleRpm : (byte)(idleRpm >> 8)) : (byte)0;
+            for (int t = 0; t < Targets.Length; t++)
             {
-                bool ok = ec.TryWriteFanTableByte(address, 0x00);
-                Log($"Write 0x{address:X4} = 00: {ok}");
+                ushort address = Targets[t];
+                bool ok = ec.TryWriteFanTableByte(address, NewValue(t));
+                Log($"Write 0x{address:X4} = {NewValue(t):X2}: {ok}");
                 if (!ok) { aborted = true; return 8; }
             }
             var mutated = ReadTable();
             var want = (byte[])expected.Clone();
-            foreach (ushort address in Targets) want[address - IteEc2iReader.FanTableStart] = 0;
+            for (int t = 0; t < Targets.Length; t++) want[Targets[t] - IteEc2iReader.FanTableStart] = NewValue(t);
             Log($"Mutated table as intended: {mutated is not null && mutated.SequenceEqual(want)}");
 
-            bool held = Sample("modified", 30);
+            bool held = Sample("modified", modifiedSeconds);
             var after = ReadTable();
             Log($"Table still modified after sampling: {after is not null && after.SequenceEqual(want)}");
             restored = Restore();
-            if (!held) { aborted = true; return 4; }
+            if (!held) { Sample("restored", 20); return restored ? 10 : 9; }
             Sample("restored", 15);
             return restored ? 0 : 9;
         }
