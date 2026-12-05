@@ -71,6 +71,11 @@ namespace PreySense.Frontend.Services
         BatteryPowerReading? ITelemetrySources.ReadBatteryPower() => _batteryPowerReader.Read();
         NvidiaGpuControl.Metrics ITelemetrySources.ReadGpu(TelemetryMetrics metrics)
         {
+            // Lite mode: never touch the NVIDIA device. Only the EC temperature is reported.
+            if (PreySense.DiagSwitches.Has("gpu"))
+                return (metrics & TelemetryMetrics.GpuTemperature) != 0 && _ecTelemetry.Value is { } liteEc
+                    ? new NvidiaGpuControl.Metrics(false, liteEc.ReadGpuTemperature(), null, null, null, null, null, null, null)
+                    : default;
             // Temperature alone comes from the EC, so the NVIDIA device is not looked at. Fan control, the tray
             // icons and the graph history ask for it every second, and the per-second display-device query
             // stopped NVIDIA's Automatic mode from moving the panel back to the iGPU after a game (issue #95).
