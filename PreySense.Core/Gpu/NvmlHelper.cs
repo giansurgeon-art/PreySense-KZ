@@ -45,6 +45,11 @@ namespace PreySense.Gpu
 
         private static bool TryGetDeviceLocked(uint gpuIndex, out IntPtr device)
         {
+            if (PreySense.DiagSwitches.Has("gpu"))
+            {
+                device = IntPtr.Zero;
+                return false;
+            }
             EnsureInitializedLocked();
             if (!_init)
             {

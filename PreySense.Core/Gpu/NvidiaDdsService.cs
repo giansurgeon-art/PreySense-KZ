@@ -141,6 +141,7 @@ namespace PreySense.Gpu
 
         private bool EnsureInitializedLocked()
         {
+            if (PreySense.DiagSwitches.Has("dds")) return false;
             if (_isInitialized) return true;
 
             string? dllPath = ResolveNvCplPath();
