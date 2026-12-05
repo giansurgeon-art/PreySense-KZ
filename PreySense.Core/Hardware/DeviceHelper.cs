@@ -46,6 +46,7 @@ namespace PreySense.Helpers
         /// <summary>Reads Windows-maintained CM_POWER_DATA; does not query the GPU driver.</summary>
         public static int? GetDisplayDevicePowerState(string hardwareIdSubstring)
         {
+            if (PreySense.DiagSwitches.Has("gpu")) return null;
             long now = Stopwatch.GetTimestamp();
             lock (PowerStateCacheGate)
             {
